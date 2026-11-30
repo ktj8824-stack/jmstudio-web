@@ -451,10 +451,15 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/overview':
                 res = []
                 for pid, d in all_projects():
-                    res.append({'id': pid, 'name': d.get('name', ''), 'graded': [{'name': n.get('name', ''), 'asset': n['asset'], 'res': n['res']} for n in node_imgs(d) if isinstance(n.get('res'), list)]})
+                    res.append({'id': pid, 'name': d.get('name', ''), 'graded': [{'name': n.get('name', ''), 'asset': n['asset'], 'src': n.get('src', ''), 'res': n['res']} for n in node_imgs(d) if isinstance(n.get('res'), list)]})
                 return self.send(200, {'projects': res})
             if path == '/api/health':
                 return self.send(200, health())
+            if path == '/api/kv':
+                k = (qs.get('k') or [''])[0]
+                if not re.match(r'^[a-z]{2,20}$', k):
+                    return self.send(400, {'error': '잘못된 요청'})
+                return self.send(200, {'value': load_json(os.path.join(DATA, 'kv_' + k + '.json'), None)})
             if path.startswith('/api/job/'):
                 j = JOBS.get(path[9:])
                 if not j:
@@ -506,6 +511,13 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {'ok': True})
             if path == '/api/quit':
                 threading.Timer(0.3, lambda: os._exit(0)).start()
+                return self.send(200, {'ok': True})
+            if path == '/api/kv':
+                k = (urllib.parse.parse_qs(u.query).get('k') or [''])[0]
+                if not re.match(r'^[a-z]{2,20}$', k):
+                    return self.send(400, {'error': '잘못된 요청'})
+                with LOCK:
+                    save_json(os.path.join(DATA, 'kv_' + k + '.json'), data.get('value'))
                 return self.send(200, {'ok': True})
             if path == '/api/delete':
                 moved = 0
