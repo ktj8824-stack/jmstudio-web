@@ -38,7 +38,7 @@ docs/            진행판(html, pdf), 홈 화면 시안(design/)
 
 1. `pc/index.html`, `pc/server.py`, `tools/web_shim.js`를 고친다.
 2. `python3 tools/build.py` (웹 미리보기 다시 만들기. shim을 고쳤을 때는 필수)
-3. `sh test/all.sh` → 아홉 줄 모두 `errors []` 여야 한다. (Chrome + `pip install playwright` 필요. Chrome 경로는 환경변수 `CHROME`)
+3. `sh test/all.sh` → 열 줄 모두 `errors []` 여야 한다. (Chrome + `pip install playwright` 필요. Chrome 경로는 환경변수 `CHROME`)
 4. 커밋·푸시하면 1~2분 뒤 웹 미리보기에 반영된다.
 5. PC 프로그램에 반영하려면 사용자 PC의 `새 폴더`에 `index.html`, `server.py`를 덮어쓰고 `start.bat`을 다시 실행해야 한다. PC가 꺼져 있으면 못 한다고 말한다.
 
