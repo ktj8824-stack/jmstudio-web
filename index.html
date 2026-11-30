@@ -194,6 +194,10 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td
 .hm-th,.hm-pic,.hm-vid{position:relative;overflow:hidden}
 .hm-bg{position:absolute;inset:0}
 .hm-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(15,16,20,.92) 0%,rgba(15,16,20,.55) 55%,rgba(15,16,20,.1) 100%)}
+.hm-hero.has-tall{min-height:440px}
+.hm-bg.tall{left:auto;right:48px;top:22px;bottom:22px;aspect-ratio:9/16;border-radius:18px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.hm-bg.tall::after{display:none}
+.hm-hero.has-tall .hm-dots{right:auto;left:36px}
 .hm-dots{position:absolute;right:24px;bottom:20px;display:flex;gap:6px}
 .hm-dots i{width:10px;height:4px;border-radius:2px;background:#5A5E68}.hm-dots i.on{width:22px;background:#F2C230}
 .hm-gal .hm-pic.has{background:#17181C}
@@ -292,6 +296,9 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td
   #modal{padding:8px}
   #toast{left:8px;right:8px;bottom:70px;max-width:none}
   .hm-hero{padding:120px 16px 18px 16px;min-height:0;border-radius:16px}
+  .hm-hero.has-tall{min-height:0;padding-top:340px}
+  .hm-bg.tall{left:0;right:0;top:0;bottom:0;aspect-ratio:auto;border-radius:inherit;box-shadow:none}
+  .hm-bg.tall::after{display:block;background:linear-gradient(0deg,rgba(15,16,20,.96) 42%,rgba(15,16,20,.15) 80%)}
   .hm-hero .ph{left:0;right:0;top:56px;transform:none;max-width:none;text-align:center}
   .hm-hero h1{font-size:26px !important}
   .hm-hero .sub{font-size:13px}
@@ -1427,7 +1434,7 @@ home:function(pg){
   var h1=h('h1');h1.appendChild(document.createTextNode('만들고, 검수하고,'));h1.appendChild(h('br'));h1.appendChild(h('em',{text:'통과한 것만'}));h1.appendChild(document.createTextNode(' 받는다'));
   var hero=h('div',{cls:'hm-hero'});
   if(SMP.hero.length){var bg=h('div',{cls:'hm-bg'}),dots=h('div',{cls:'hm-dots'}),hi=0;hero.appendChild(bg);
-    function show(i){hi=i;bg.textContent='';bg.appendChild(media(SMP.hero[i]));dots.textContent='';if(SMP.hero.length>1)SMP.hero.forEach(function(_,j){dots.appendChild(h('i',{cls:j===i?'on':''}))})}
+    function show(i){hi=i;bg.textContent='';var m=media(SMP.hero[i]);function fit(){var w=m.videoWidth||m.naturalWidth,ht=m.videoHeight||m.naturalHeight;var t=!!(w&&ht>w*1.15);bg.classList.toggle('tall',t);hero.classList.toggle('has-tall',t)}m.addEventListener(m.tagName==='VIDEO'?'loadedmetadata':'load',fit);bg.appendChild(m);if(m.complete||m.readyState>=1)fit();dots.textContent='';if(SMP.hero.length>1)SMP.hero.forEach(function(_,j){dots.appendChild(h('i',{cls:j===i?'on':''}))})}
     show(0);hero.appendChild(dots);
     if(SMP.hero.length>1)HTIMER=setInterval(function(){if(V.view!=='home'||!hero.isConnected){clearInterval(HTIMER);HTIMER=null;return}show((hi+1)%SMP.hero.length)},7000);
   }else hero.appendChild(h('div',{cls:'ph',text:'대표 샘플 영상 자리 (운영자 화면에서 올리면 여기에 걸립니다)'}));
