@@ -18,6 +18,8 @@ button{cursor:pointer}
 #nav .sec{font-size:11px;color:#8E8B83;padding:14px 10px 4px 10px}
 #nav button{height:38px;padding:0 10px;border-radius:8px;border:none;background:transparent;text-align:left;color:#D6D3CB;font-size:13.5px;display:flex;align-items:center;justify-content:space-between;gap:6px}
 #nav button:hover{background:#22252B}
+#nav button.newp{justify-content:center;background:#ECEAE4;color:#17181C;font-weight:700;height:42px;margin:0 2px 10px 2px}
+#nav button.newp:hover{background:#fff}
 #nav button.on{background:#2E3138;color:#fff;font-weight:700}
 #nav button .lk{font-size:10px;color:#8E8B83;border:1px solid #3A3E47;border-radius:8px;padding:1px 6px}
 #main{position:relative;min-width:0;height:100%;overflow:hidden}
@@ -187,6 +189,45 @@ textarea#copyout{width:100%;min-height:90px;background:#17181C;border:1px solid 
 #lbar .btn,#lbar b{flex:none;white-space:nowrap}
 table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td{text-align:left;padding:8px 10px;border-bottom:1px solid #2E3138;vertical-align:top}table.t th{color:#B8B5AC;font-weight:500;font-size:12px}
 .tw{overflow-x:auto}table.t th:nth-child(-n+3),table.t td:nth-child(-n+3){white-space:nowrap}
+/* 홈 (시안 2차) */
+.hm-hero{position:relative;background:#1D1F24;border:1px solid #2E3138;border-radius:20px;padding:56px 36px 32px 36px;min-height:300px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
+.hm-hero .ph{position:absolute;right:36px;top:50%;transform:translateY(-50%);font-size:12px;color:#6E6B64;max-width:40%;text-align:right}
+.hm-hero h1{font-size:38px !important;line-height:1.22;font-weight:900;margin:0 0 10px 0 !important;letter-spacing:-.5px;position:relative}
+.hm-hero h1 em{font-style:normal;color:#F2C230}
+.hm-hero .sub{color:#D6D3CB;font-size:15px;margin:0 0 18px 0;position:relative}
+.hm-ask{position:relative;display:flex;align-items:center;gap:8px;max-width:620px;background:#141519;border:1.5px solid #F2C230;border-radius:14px;padding:8px 8px 8px 16px}
+.hm-ask input{flex:1;min-width:0;background:transparent;border:none;outline:none;color:#ECEAE4;font-size:15px;height:40px}
+.hm-ask button{width:44px;height:44px;flex:none;border-radius:10px;border:none;background:#F2C230;color:#17181C;display:flex;align-items:center;justify-content:center}
+.hm-stat{position:absolute;top:16px;right:16px;font-size:12px;color:#B8B5AC;border:1px solid #3A3E47;border-radius:14px;padding:5px 10px;background:#17181C;cursor:pointer}
+.hm-stat:hover{border-color:#F2C230}
+.hm-sec{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:34px 0 4px 0}
+.hm-sec h2{margin:0 !important;font-size:19px !important;font-weight:900}
+.hm-sec a,.hm-more{color:#F2C230;font-size:13px;cursor:pointer;background:none;border:none;padding:0;flex:none}
+.hm-cap{color:#B8B5AC;font-size:13px;margin:0 0 12px 0}
+.hm-two{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:22px}
+.hm-panel{background:#16171B;border:1px solid #2E3138;border-radius:16px;padding:16px 18px}
+.hm-panel .hm-sec{margin:0 0 10px 0}.hm-panel .hm-sec h2{font-size:16px !important}
+.hm-row{display:flex;align-items:center;gap:12px;width:100%;padding:7px 4px;border:none;background:transparent;border-radius:10px;text-align:left;color:inherit}
+.hm-row:hover{background:#22252B}
+.hm-th{width:72px;height:52px;flex:none;border-radius:8px;background:#2A2D35;color:#6E6B64;font-size:11px;display:flex;align-items:center;justify-content:center}
+.hm-row .tx{flex:1;min-width:0}.hm-row b{display:block;font-size:14px}.hm-row small{display:block;color:#B8B5AC;font-size:12px;margin-top:2px}
+.hm-row .ar{color:#8E8B83;flex:none}
+.hm-scroll{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
+.hm-pre{display:flex;flex-direction:column;gap:6px;min-width:0}
+.hm-pic{position:relative;aspect-ratio:4/5;border-radius:12px;background:#22252B;color:#6E6B64;font-size:12px;display:flex;align-items:center;justify-content:center}
+.hm-pic .pl{position:absolute;right:10px;bottom:10px;width:28px;height:28px;border-radius:14px;background:#0F1014;color:#ECEAE4;display:flex;align-items:center;justify-content:center}
+.hm-pre b{font-size:14px;margin-top:6px}.hm-pre small{color:#B8B5AC;font-size:12px}
+.hm-go{height:36px;border-radius:8px;border:1.5px solid #F2C230;background:transparent;color:#F2C230;font-weight:700;margin-top:4px}
+.hm-go:hover{background:#F2C230;color:#17181C}
+.hm-gal{columns:5;column-gap:14px}
+.hm-gal .hm-it{break-inside:avoid;margin-bottom:16px}
+.hm-gal .hm-pic{aspect-ratio:auto}
+.hm-badge{position:absolute;left:10px;top:10px;font-size:11.5px;font-weight:700;color:#6FD39A;background:#0F1014;border-radius:10px;padding:3px 8px}
+.hm-gal small{display:block;color:#B8B5AC;font-size:12.5px;margin-top:6px}
+.hm-learn{display:grid;grid-template-columns:2fr 1fr;gap:18px}
+.hm-learn .vids{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.hm-vid{position:relative;aspect-ratio:16/7;border-radius:12px;background:#22252B;color:#6E6B64;font-size:12px;display:flex;align-items:center;justify-content:center}
+.hm-learn b{display:block;font-size:14px;margin-top:8px}
 @media (max-width:820px){
   #shell{grid-template-columns:minmax(0,1fr);grid-template-rows:48px minmax(0,1fr) 56px}
   #mtabs{display:grid;grid-template-columns:repeat(4,1fr);background:#141519;border-top:1px solid #2E3138}
@@ -229,6 +270,28 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td
   .g2{grid-template-columns:minmax(0,1fr)}
   #modal{padding:8px}
   #toast{left:8px;right:8px;bottom:70px;max-width:none}
+  .hm-hero{padding:120px 16px 18px 16px;min-height:0;border-radius:16px}
+  .hm-hero .ph{left:0;right:0;top:56px;transform:none;max-width:none;text-align:center}
+  .hm-hero h1{font-size:26px !important}
+  .hm-hero .sub{font-size:13px}
+  .hm-ask input{font-size:14px}
+  .hm-stat{left:12px;right:auto;top:12px}
+  .hm-two{display:flex;flex-direction:column;gap:0;margin-top:0}
+  .hm-two .hm-use{order:-1}
+  .hm-panel{background:transparent;border:none;padding:0;margin-top:30px}
+  .hm-panel .hm-sec h2{font-size:18px !important}
+  .hm-tool{background:#16171B !important;border:1px solid #2E3138 !important;border-radius:14px !important;padding:14px !important}
+  .hm-use .list{display:flex;gap:12px;overflow-x:auto;margin:0 -14px;padding:0 14px 4px 14px}
+  .hm-use .hm-row{flex:none;width:150px;flex-direction:column;align-items:stretch;padding:0;gap:0}
+  .hm-use .hm-th{width:100%;height:150px;border-radius:12px}
+  .hm-use .hm-row .tx{padding:8px 2px 0 2px}.hm-use .ar{display:none}
+  .hm-scroll{display:flex;overflow-x:auto;margin:0 -14px;padding:0 14px 4px 14px}
+  .hm-scroll .hm-pre{flex:none;width:140px}
+  .hm-gal{columns:2;column-gap:10px}
+  .hm-gal .hm-it:nth-child(n+5){display:none}
+  .hm-learn{grid-template-columns:minmax(0,1fr)}
+  .hm-learn .vids{grid-template-columns:minmax(0,1fr)}
+  .hm-learn .vids>div:nth-child(2){display:none}
 }
 </style>
 </head>
@@ -1272,7 +1335,7 @@ function csvDownload(r){
 /* ---------- 화면 이동(메뉴) ---------- */
 var V={view:'home',projects:[],lf:'all'};
 var NAV=[['home','홈'],['sec','작업실'],['projects','프로젝트'],['canvas','캔버스'],['library','보관함'],['history','검수 기록'],['sec','둘러보기'],['templates','템플릿'],['models','모델'],['sec','출시 때 열림'],['pricing','요금 · 크레딧',1],['account','내 계정',1],['admin','운영자 화면',1]];
-function drawNav(){var cur=NAV.filter(function(n){return n[0]===V.view})[0];$('mtitle').textContent=(V.view==='canvas'||V.view==='list')?(store.pname||'캔버스'):(cur?cur[1]:'');chatFab();var mt=$('mtabs');mt.textContent='';[['home','홈'],['projects','프로젝트'],['library','보관함'],['history','검수 기록']].forEach(function(t){mt.appendChild(h('button',{cls:V.view===t[0]?'on':'',text:t[1],onclick:function(){go(t[0])}}))});var nav=$('nav');nav.textContent='';nav.appendChild(h('div',{cls:'logo',text:'JM 스튜디오'}));nav.appendChild(h('div',{cls:'sub',text:window.JM_WEB?'임시 이름 · 웹 미리보기':'임시 이름 · 내 PC 버전'}));if(window.JM_WEB)nav.appendChild(h('div',{style:'margin:0 6px 8px 6px;padding:8px 10px;border:1px solid #F2C230;border-radius:8px;font-size:11.5px;line-height:1.55;color:#FFD38A',text:'화면을 만져 보는 용도입니다. 이 브라우저에만 저장되고, 만들기·부분 수정·업스케일·검수는 내 PC 버전에서 됩니다.'}));
+function drawNav(){var cur=NAV.filter(function(n){return n[0]===V.view})[0];$('mtitle').textContent=(V.view==='canvas'||V.view==='list')?(store.pname||'캔버스'):(cur?cur[1]:'');chatFab();var mt=$('mtabs');mt.textContent='';[['home','홈'],['projects','프로젝트'],['library','보관함'],['history','검수 기록']].forEach(function(t){mt.appendChild(h('button',{cls:V.view===t[0]?'on':'',text:t[1],onclick:function(){go(t[0])}}))});var nav=$('nav');nav.textContent='';nav.appendChild(h('div',{cls:'logo',text:'JM 스튜디오'}));nav.appendChild(h('div',{cls:'sub',text:window.JM_WEB?'임시 이름 · 웹 미리보기':'임시 이름 · 내 PC 버전'}));nav.appendChild(h('button',{cls:'newp',text:'+  새 프로젝트',onclick:function(){document.body.classList.remove('navopen');newProject()}}));if(window.JM_WEB)nav.appendChild(h('div',{style:'margin:0 6px 8px 6px;padding:8px 10px;border:1px solid #F2C230;border-radius:8px;font-size:11.5px;line-height:1.55;color:#FFD38A',text:'화면을 만져 보는 용도입니다. 이 브라우저에만 저장되고, 만들기·부분 수정·업스케일·검수는 내 PC 버전에서 됩니다.'}));
   NAV.forEach(function(n){if(n[0]==='sec'){nav.appendChild(h('div',{cls:'sec',text:n[1]}));return}
     var b=h('button',{cls:(V.view===n[0]||(n[0]==='canvas'&&V.view==='list'))?'on':'',onclick:function(){go(n[0])}},[h('span',{text:n[1]})]);if(n[2])b.appendChild(h('span',{cls:'lk',text:'잠김'}));nav.appendChild(b)})}
 function loadProjects(){return api('/api/projects').then(function(r){V.projects=r.projects;return r.projects})}
@@ -1306,18 +1369,52 @@ var TPL=[
  {name:'인물 전신 · 패션',desc:'옷과 자세를 보여 주는 전신 컷.',prompt:'full body fashion photo of a young woman standing, [의상을 영어로], city street background, natural daylight, realistic proportions',checks:[['기준 사진과 같은 얼굴이다',1],['의상이 지정한 것과 같다',1],['몸 비율이 자연스럽다',1],['손과 발이 자연스럽다',0],['전신이 화면에 다 들어온다',0]]},
  {name:'쇼츠 썸네일 (세로)',desc:'세로 화면 첫 장면. 글자는 나중에 편집으로 얹는 것을 권합니다.',prompt:'vertical composition, [주제], bold simple background, strong contrast, subject in lower two thirds, empty space at top for title',checks:[['주제가 한눈에 보인다',1],['위쪽에 글자 넣을 빈 공간이 있다',1],['세로 구도다',0],['색 대비가 뚜렷하다',0]]},
  {name:'음식',desc:'메뉴판이나 배달 앱용 음식 사진.',prompt:'food photography of [음식], on a ceramic plate, top-down angle, warm natural light, appetizing, high detail',checks:[['음식이 지정한 것과 같다',1],['재료가 이상하게 섞이거나 뭉개지지 않았다',1],['먹음직스럽다',0],['그릇과 배경이 깨끗하다',0]]}];
+function promptState(text,checks){return {v:1,gap:16,size:180,prompt:text,checks:(checks||[]).map(function(c){return{text:c[0],must:!!c[1]}}),groups:[],links:[],gseq:0,seq:1,nodes:[{id:nid(),ord:1,kind:'txt',x:40,y:40,w:320,h:200,name:'프롬프트',text:text,ref:false,res:null,asset:null}]}}
+function startTpl(t){newProject(promptState(t.prompt,t.checks),t.name)}
+function startPrompt(text){newProject(promptState(text,[]),text.length>24?text.slice(0,24)+'…':text)}
 var PAGES={
 home:function(pg){
-  pg.appendChild(h('h1',{text:'JM 스튜디오'}));pg.appendChild(h('p',{cls:'lead',text:'만들고, 검수하고, 틀린 곳만 고치는 작업실입니다. '+(window.JM_WEB?'지금 보시는 것은 웹 미리보기입니다. 화면 구성과 캔버스 조작을 써 볼 수 있고, 올린 이미지는 이 브라우저에만 저장됩니다. 이미지 만들기와 검수는 내 PC 버전에서 됩니다.':'지금은 내 PC 버전이라 이미지는 이 PC의 ComfyUI가 만들고, 모든 파일은 이 PC에 저장됩니다.')}));
   var st=H.settings||{},aiok=st.vision_provider==='anthropic'?!!st.has_key:(H.ollama.ok&&!!st.ollama_model);
-  pg.appendChild(h('div',{cls:'grid'},[
-    h('div',{cls:'card click',onclick:function(){newProject()}},[h('div',{cls:'ttl',text:'새 프로젝트'}),h('div',{cls:'cap',text:'빈 캔버스에서 시작합니다.'})]),
-    h('div',{cls:'card click',onclick:function(){go('templates')}},[h('div',{cls:'ttl',text:'템플릿으로 시작'}),h('div',{cls:'cap',text:'프롬프트와 검사 항목이 미리 들어 있습니다.'})]),
-    h('div',{cls:'card click',onclick:openSettings},[h('div',{cls:'ttl',text:'연결 상태'}),h('div',{cls:'cap',style:'line-height:1.7',text:'이미지 엔진(ComfyUI): '+(H.comfy.ok?'연결됨':'연결 안 됨')+' / 검수 AI: '+(aiok?'준비됨':'준비 안 됨')+' · 눌러서 설정'})])]));
-  pg.appendChild(h('h2',{text:'최근 프로젝트'}));var g=h('div',{cls:'grid'});pg.appendChild(g);
-  var lib=h('div',{cls:'grid sm'});pg.appendChild(h('h2',{text:'최근 이미지'}));pg.appendChild(lib);
-  loadProjects().then(function(ps){if(V.view!=='home')return;ps.slice(0,4).forEach(function(p){g.appendChild(projCard(p))});if(!ps.length)g.appendChild(h('div',{cls:'cap',text:'아직 프로젝트가 없습니다.'}))});
-  api('/api/library').then(function(r){if(V.view!=='home')return;r.images.slice(0,12).forEach(function(im){lib.appendChild(tile(im))});if(!r.images.length)lib.appendChild(h('div',{cls:'cap',text:'아직 이미지가 없습니다.'}))});
+  function svg(d,sz){var e=h('span',{style:'display:inline-flex'});e.innerHTML='<svg aria-hidden="true" width="'+(sz||18)+'" height="'+(sz||18)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>';return e}
+  var ARR='<path d="M9 6l6 6-6 6"/>',PLAY='<path d="M8 5l11 7-11 7z"/>';
+  function sec(t,more,fn){return h('div',{cls:'hm-sec'},[h('h2',{text:t})].concat(more?[h('button',{cls:'hm-more',text:more,onclick:fn})]:[]))}
+  function row(t,d,fn){return h('button',{cls:'hm-row',onclick:fn},[h('span',{cls:'hm-th',text:'샘플'}),h('span',{cls:'tx'},[h('b',{text:t}),h('small',{text:d})]),h('span',{cls:'ar'},[svg(ARR)])])}
+  function hint(t){go('projects');setTimeout(function(){toast(t)},300)}
+  // 1. 대표 영역 + 입력창
+  var ask=h('input',{type:'text',placeholder:'무엇을 만들까요? 예: 텀블러 쇼핑 쇼츠 첫 장면','aria-label':'무엇을 만들까요'});
+  function send(){var v=ask.value.trim();if(!v){toast('만들고 싶은 것을 적어 주세요.',true);ask.focus();return}startPrompt(v)}
+  ask.addEventListener('keydown',function(e){if(e.key==='Enter')send()});
+  var h1=h('h1');h1.appendChild(document.createTextNode('만들고, 검수하고,'));h1.appendChild(h('br'));h1.appendChild(h('em',{text:'통과한 것만'}));h1.appendChild(document.createTextNode(' 받는다'));
+  pg.appendChild(h('div',{cls:'hm-hero'},[h('div',{cls:'ph',text:'대표 샘플 영상 자리 (샘플 올리기 기능이 생기면 여기에 걸립니다)'}),
+    h('button',{cls:'hm-stat',title:'눌러서 설정',text:window.JM_WEB?'웹 미리보기 · 만들기·검수는 PC 버전':('ComfyUI '+(H.comfy.ok?'연결됨':'연결 안 됨')+' · 검수 AI '+(aiok?'준비됨':'준비 안 됨')),onclick:openSettings}),
+    h1,h('p',{cls:'sub',text:'틀린 곳은 번호로 표시하고, 그 자리만 다시 뽑습니다'}),
+    h('div',{cls:'hm-ask'},[ask,h('button',{'aria-label':'시작',onclick:send},[svg('<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',20)])])]));
+  // 이어서 작업 (프로젝트가 있을 때만)
+  var rc=h('div');pg.appendChild(rc);
+  loadProjects().then(function(ps){if(V.view!=='home'||!ps.length)return;rc.appendChild(sec('이어서 작업','전체 보기',function(){go('projects')}));var g=h('div',{cls:'grid',style:'margin-top:10px'});ps.slice(0,4).forEach(function(p){g.appendChild(projCard(p))});rc.appendChild(g)});
+  // 2. 도구별 / 용도별
+  var tools=h('div',{cls:'hm-panel hm-tool'},[sec('도구별 시작'),h('div',{cls:'list'},[
+    row('이미지 만들기','프롬프트로 여러 장 생성',function(){newProject()}),
+    row('검수하기','틀린 곳을 번호로 표시',function(){hint('프로젝트를 열고 이미지를 고른 뒤, 아래 메뉴의 "검수"를 누르세요.')}),
+    row('콘티 짜기','말로 시키면 장면 카드로',openChat),
+    row('부분 수정','표시한 자리만 다시 뽑기',function(){hint('프로젝트를 열고 이미지를 고른 뒤, 아래 메뉴의 "부분 수정"을 누르세요.')}),
+    row('고화질로 키우기','통과한 것만 크게',function(){hint('프로젝트를 열고 이미지를 고른 뒤, 아래 메뉴의 "업스케일"을 누르세요.')})])]);
+  var USE=[['쇼핑 쇼츠','제품이 쓰이는 생활 장면',1],['인플루언서 캐릭터','같은 얼굴로 여러 장면',2],['제품컷','로고·색 검수 포함',0],['패션 전신컷','옷과 몸 비율 검수',3],['쇼츠 썸네일','글자 넣을 빈 공간까지',4]];
+  var uses=h('div',{cls:'hm-panel hm-use'},[sec('용도별 시작','전체 보기',function(){go('templates')}),h('div',{cls:'list'},USE.map(function(u){return row(u[0],u[1],function(){startTpl(TPL[u[2]])})}))]);
+  pg.appendChild(h('div',{cls:'hm-two'},[tools,uses]));
+  // 3. 추천 프리셋
+  pg.appendChild(sec('추천 프리셋','전체 보기',function(){go('templates')}));
+  pg.appendChild(h('p',{cls:'hm-cap',text:'고르면 프롬프트와 검수 항목이 함께 들어옵니다'}));
+  pg.appendChild(h('div',{cls:'hm-scroll'},TPL.map(function(t){return h('div',{cls:'hm-pre'},[h('div',{cls:'hm-pic'},[h('span',{text:'샘플 자리'}),h('span',{cls:'pl'},[svg(PLAY,12)])]),
+    h('b',{text:t.name}),h('small',{text:'검수 항목 '+t.checks.length+'개 포함'}),h('button',{cls:'hm-go',text:'이대로 만들기',onclick:function(){startTpl(t)}})])})));
+  // 4. 검수 통과 작품 (빈 자리)
+  pg.appendChild(sec('검수 통과 작품'));
+  pg.appendChild(h('p',{cls:'hm-cap',text:'검수를 통과한 작품이 점수와 함께 걸릴 자리입니다. 아직 올린 작품이 없습니다.'}));
+  pg.appendChild(h('div',{cls:'hm-gal'},[260,200,260,200,260,200].map(function(ht){return h('div',{cls:'hm-it'},[h('div',{cls:'hm-pic',style:'height:'+ht+'px'},[h('span',{cls:'hm-badge',text:'점수 자리'}),h('span',{text:'작품 자리'})]),h('small',{text:'만든 사람 · 검수표 자리'})])})));
+  // 5. 배우기 · 새 소식
+  pg.appendChild(h('div',{cls:'hm-learn'},[
+    h('div',{},[sec('배우기'),h('div',{cls:'vids',style:'margin-top:12px'},[['처음 5분: 만들고 검수하기'],['틀린 손만 다시 뽑는 법']].map(function(v){return h('div',{},[h('div',{cls:'hm-vid'},[h('span',{text:'튜토리얼 영상 자리'}),h('span',{cls:'hm-pic',style:'position:absolute;right:10px;bottom:10px;width:auto;height:auto;aspect-ratio:auto;background:none'},[h('span',{cls:'pl'},[svg(PLAY,12)])])]),h('b',{text:v[0]+' (준비 중)'})])}))]),
+    h('div',{},[sec('새 소식'),h('div',{style:'margin-top:12px'},[h('div',{cls:'hm-vid'},[h('span',{text:'소식 배너 자리'})]),h('b',{text:'새 기능·새 모델 안내 자리'})])])]));
 },
 projects:function(pg){
   pg.appendChild(h('h1',{text:'프로젝트'}));pg.appendChild(h('p',{cls:'lead',text:'프로젝트 하나가 캔버스 하나입니다. 제품이나 캐릭터별로 나눠 쓰세요.'}));
@@ -1360,7 +1457,7 @@ templates:function(pg){
   var g=h('div',{cls:'grid',style:'grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))'});pg.appendChild(g);
   TPL.forEach(function(t){g.appendChild(h('div',{cls:'card'},[h('div',{cls:'ttl',text:t.name}),h('div',{cls:'cap',style:'line-height:1.6',text:t.desc}),h('div',{style:'background:#17181C;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.55;color:#D6D3CB',text:t.prompt}),
     h('div',{cls:'cap',style:'line-height:1.7',text:'검사 항목 '+t.checks.length+'개: '+t.checks.map(function(c){return (c[1]?'[필수] ':'')+c[0]}).join(' / ')}),
-    h('button',{cls:'btn pri',style:'align-self:flex-start;margin-top:auto',text:'이 템플릿으로 새 프로젝트',onclick:function(){newProject({v:1,gap:16,size:180,prompt:t.prompt,checks:t.checks.map(function(c){return{text:c[0],must:!!c[1]}}),groups:[],links:[],gseq:0,seq:1,nodes:[{id:nid(),ord:1,kind:'txt',x:40,y:40,w:320,h:200,name:'프롬프트',text:t.prompt,ref:false,res:null,asset:null}]},t.name)}})]))});
+    h('button',{cls:'btn pri',style:'align-self:flex-start;margin-top:auto',text:'이 템플릿으로 새 프로젝트',onclick:function(){startTpl(t)}})]))});
 },
 models:function(pg){
   pg.appendChild(h('h1',{text:'모델'}));pg.appendChild(h('p',{cls:'lead',text:'지금 이 PC에서 쓸 수 있는 모델입니다. 출시 버전에서는 이 자리에 Seedance, Kling 같은 외부 모델이 들어갑니다.'}));
