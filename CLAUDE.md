@@ -38,7 +38,7 @@ docs/            진행판(html, pdf), 홈 화면 시안(design/)
 
 1. `pc/index.html`, `pc/server.py`, `tools/web_shim.js`를 고친다.
 2. `python3 tools/build.py` (웹 미리보기 다시 만들기. shim을 고쳤을 때는 필수)
-3. `sh test/all.sh` → 여덟 줄 모두 `errors []` 여야 한다. (Chrome + `pip install playwright` 필요. Chrome 경로는 환경변수 `CHROME`)
+3. `sh test/all.sh` → 아홉 줄 모두 `errors []` 여야 한다. (Chrome + `pip install playwright` 필요. Chrome 경로는 환경변수 `CHROME`)
 4. 커밋·푸시하면 1~2분 뒤 웹 미리보기에 반영된다.
 5. PC 프로그램에 반영하려면 사용자 PC의 `새 폴더`에 `index.html`, `server.py`를 덮어쓰고 `start.bat`을 다시 실행해야 한다. PC가 꺼져 있으면 못 한다고 말한다.
 
@@ -61,6 +61,8 @@ docs/            진행판(html, pdf), 홈 화면 시안(design/)
 | 앱 안 대화창(AI 조수) | `openChat` `chatSend` `runAct` `CHAT_SYS`, 서버 `chat` | 가짜 AI로만 시험 |
 | 출처(모델) 표시, 모델별 통계, CSV | `openSrc`, 검수 기록 화면 | 시험 통과 |
 | 휴대폰 화면(목록 보기, 아래 메뉴) | `drawList` `isPhone` | 시험 통과, 실제 폰은 사용자가 확인 중 |
+| 새 홈 화면(시안 2차) | `PAGES.home` `startTpl` `startPrompt` | 시험 통과, 실제 PC·폰 미확인 |
+| 샘플 올리기(운영자 화면): 홈 빈 자리에 이미지·영상 걸기 | `PAGES.admin` `drawAdmin` `SMP` `loadSamples` `media` `pickFile`, kv `samples`, 서버 mp4/webm | 시험 통과(`test/smp.py`, PC·웹 둘 다), 실제 PC 미확인 |
 
 검수 AI와 대화 AI는 같은 설정을 쓴다: Ollama(`format: json`) 또는 Claude API(설정의 키). 대화창은 도구 호출 API가 아니라 `{"say","actions"}` JSON 약속을 쓴다(두 공급자 공통으로 쓰기 위해).
 웹 미리보기에서는 만들기·수정·검수·대화가 실제로 되지 않고, "예시(가짜)"라고 표시된 정해진 결과만 보여 준다.
@@ -74,7 +76,7 @@ docs/            진행판(html, pdf), 홈 화면 시안(design/)
 ## 7. 바로 다음 할 일
 
 1. **홈 화면 개편 — 반영 완료 (2026-11-30).** 사용자가 시안 2차(`docs/design/`)를 "이대로" 확정해 `PAGES.home`에 입혔다. 순서: 대표 영역+"무엇을 만들까요?"(→ 그 글로 새 프로젝트) → 이어서 작업(프로젝트 있을 때만, 시안에 없던 것) → 도구별/용도별(휴대폰은 용도별 먼저, 가로 카드) → 추천 프리셋(`TPL`, "이대로 만들기" = `startTpl`) → 검수 통과 작품(빈 자리) → 배우기·새 소식(빈 자리). 왼쪽 메뉴 맨 위에 "새 프로젝트" 버튼. 연결 상태는 대표 영역 오른쪽 위 작은 표시. 샘플·점수는 전부 "자리"로만 표시(가짜 점수 없음). 실제 PC·실제 폰 확인은 아직.
-2. **샘플 올리기 기능**(운영자 화면): 이미지·영상을 올리고 위치(대표·용도별·프리셋·갤러리)를 고르면 홈에 걸리게. 사용자는 "틀을 먼저 만들고 샘플은 나중에 올린다"고 했다.
+2. **샘플 올리기 — 완료 (2026-11-30).** 메뉴 "운영 > 운영자 화면 · 샘플". 자리: 대표(3개까지, 7초마다 번갈아) / `tool:i` / `use:i` / `preset:i`(TPL 순서) / 검수 통과 작품(검수 기록에서 고르면 실제 점수·검수표, 직접 올리면 점수 없음) / `learn:i`·`news:0`(제목 수정 가능). 저장은 kv `samples`(서버 `data/kv_samples.json`, 웹은 localStorage+IndexedDB). 홈에 걸린 파일은 보관함 삭제에서 보호, 영상은 보관함 목록에서 제외. 다음: 사용자가 실제 샘플을 고르면(구글 드라이브) 올리기.
 3. 사용자 PC가 켜지면: 새 파일 넣기 → 검수 AI 연결 → 진짜 이미지 20~30장으로 판정 정확도 확인 → 자동 반복·대화창 실제 검증.
 4. 손 모양대로 따기(ComfyUI 손 인식 부품), 영상 만들기(사용자의 WAN 워크플로를 API 형식으로 받아 연결).
 5. 기능을 만들 때마다 `docs/진행판.html`을 고치고 PDF로 다시 뽑아 사용자에게 준다(판 번호 올리기).
