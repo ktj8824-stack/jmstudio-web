@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>JM 스튜디오 무기 진행판 v3</title>
+<title>JM 스튜디오 무기 진행판 v4</title>
 <style>
   @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
   @page cover { size: A4; margin: 0; }
@@ -83,7 +83,7 @@
 </head>
 <body>
 <div class="cover">
-  <span class="tag">진행판 v3 · 2026-11-30</span>
+  <span class="tag">진행판 v4 · 2026-11-30</span>
   <h1>JM 스튜디오<br><span>무기 9가지</span></h1>
   <div class="one">검수 결과를 "점수"로 끝내지 않고 다음 행동에 자동으로 쓰는 기능 8가지와, 그 전부를 말로 부리는 대화창. 만들 때마다 이 문서를 고쳐 갑니다.</div>
   <div class="analogy"><b>비유로 보면</b><p>지금까지 만든 검수는 <b style="display:inline;color:#fff;font-size:inherit;letter-spacing:0">시험 채점</b>입니다. 무기들은 채점 뒤에 붙는 <b style="display:inline;color:#fff;font-size:inherit;letter-spacing:0">자동 오답 정리와 재시험</b>입니다. 틀린 문제만 다시 풀게 하고, 어느 선생(모델)이 어느 과목을 잘 가르치는지 기록합니다.</p></div>
@@ -103,7 +103,7 @@
     <tr><th style="width:30%">만든 것</th><th style="width:46%">하는 일</th><th>상태</th></tr>
     <tr><td>캔버스와 프로젝트</td><td>이미지를 자유롭게 놓고, 간격·크기 조절, 묶음, 연결선</td><td><span class="st done">실제 PC 확인</span></td></tr>
     <tr><td>이미지 만들기·부분 수정·고화질</td><td>내 PC의 ComfyUI로 생성 13초, 부분 수정 10초, 업스케일 7초</td><td><span class="st done">실제 PC 확인</span></td></tr>
-    <tr><td>검수 (항목별 합격·불합격)</td><td>프롬프트를 항목으로 쪼개 이미지마다 판정과 이유</td><td><span class="st part">가짜 AI로만 시험</span></td></tr>
+    <tr><td>검수 (항목별 합격·불합격)</td><td>프롬프트를 항목으로 쪼개 이미지마다 판정과 이유. <b>v4:</b> AI 답이 이상해도 다시 묻고, 모르는 항목은 "판정 못 함", 꼼꼼 검수 옵션</td><td><span class="st part">가상 AI로 시뮬레이션 통과</span></td></tr>
     <tr><td>틀린 곳 네모 표시</td><td>불합격 항목 위치를 번호 붙은 네모로, 손으로 옮기기 가능</td><td><span class="st part">가짜 AI로만 시험</span></td></tr>
     <tr><td>그 부분만 고치기 + 재검수</td><td>네모 자리만 다시 뽑고 같은 항목으로 자동 재검수</td><td><span class="st part">가짜 AI로만 시험</span></td></tr>
     <tr><td>기준과 겹쳐 보기, 키·등신 재기</td><td>반투명 겹침, 밀어서 비교, 선 3개로 등신과 키 차이</td><td><span class="st done">시험 통과</span></td></tr>
@@ -116,7 +116,41 @@
 </section>
 
 <section class="keep">
-  <h2><span class="n">2</span>무기 9가지 한눈에</h2>
+  <h2><span class="n">2</span>검수 시뮬레이션: 고치기 전과 후 <b style="font-size:11pt;color:#8a4b00">(v4 새로)</b></h2>
+  <p class="lead">진짜 AI를 붙이기 전에, <b>가상 AI가 실제로 있을 법한 온갖 방식으로 답할 때 앱이 무너지는지</b>를 돌려 봤습니다. 무너지는 곳을 고친 뒤 같은 시뮬레이션을 다시 돌려 비교했습니다.</p>
+  <h3>① AI 답 형식 22가지를 넣어 보기</h3>
+  <table>
+    <tr><th style="width:40%">결과</th><th>고치기 전</th><th>고친 후</th></tr>
+    <tr><td>문제없이 알아들음</td><td>8 / 22</td><td><b>20 / 22</b> (그중 2개는 "판정 못 함"으로 표시하고 다시 물음)</td></tr>
+    <tr><td>불량을 합격으로 둔갑 (가짜 합격)</td><td><span class="st risk">1</span> 번호를 0부터 매긴 답</td><td><span class="st done">0</span></td></tr>
+    <tr><td>오류로 검수가 멈춤</td><td><span class="st risk">3</span> 잘린 답, 끝 쉼표, 뒤에 설명</td><td><span class="st done">0</span></td></tr>
+    <tr><td>틀린 곳 네모가 엉뚱한 곳</td><td>픽셀로 답하면 43%만 겹침</td><td>정사각형으로 보여 줘서 픽셀·비율 어느 쪽이든 맞음</td></tr>
+  </table>
+  <div class="note">남은 2개는 AI가 지시를 어긴 경우입니다(좌표를 "너비·높이"로 줌, 불합격인데 위치를 안 줌). 이때는 위치 없이 판정만 남고, 사람이 리포트에서 네모를 그리면 됩니다.</div>
+  <h3>② 4장을 검수하다 2번째 장에서 AI가 이상하게 답할 때 (실제 앱 화면으로)</h3>
+  <table>
+    <tr><th style="width:40%">상황</th><th>고치기 전</th><th>고친 후</th></tr>
+    <tr><td>답이 중간에 잘림 / AI 프로그램 오류 / 엉뚱한 문장</td><td><span class="st risk">1장만 하고 멈춤</span> 영어 개발자 오류 표시</td><td><span class="st done">4장 모두 완료</span> 다시 물어서 해결</td></tr>
+    <tr><td>같은 장에서 AI가 계속 실패</td><td><span class="st risk">1장만 하고 멈춤</span></td><td><span class="st done">3장 완료</span> 실패한 1장만 골라 두고 쉬운 말로 안내</td></tr>
+  </table>
+  <h3>③ "합격할 때까지 자동으로"를 4,000번씩 <span class="hyp">가설 숫자</span></h3>
+  <p style="margin:0 0 2mm 0;font-size:10pt;color:#39404f">AI 정확도 85%일 때. 이미지 불량률 15%/항목, AI 답이 깨질 확률 5%, 수정 성공률(한국어 문장 20% → 영어 지시 65%)은 가설입니다.</p>
+  <div class="bar"><div class="lb">오류로 멈춤 · 고치기 전</div><div class="tr"><div class="fl" style="width:24.4%;background:#e0525a"></div></div><div class="vl">24.4%</div></div>
+  <div class="bar"><div class="lb">오류로 멈춤 · 고친 후</div><div class="tr"><div class="fl y" style="width:0.5%"></div></div><div class="vl">0%</div></div>
+  <div class="bar"><div class="lb">합격본을 받음 · 고치기 전</div><div class="tr"><div class="fl" style="width:70.7%"></div></div><div class="vl">70.7%</div></div>
+  <div class="bar"><div class="lb">합격본을 받음 · 고친 후</div><div class="tr"><div class="fl y" style="width:96.8%"></div></div><div class="vl">96.8%</div></div>
+  <div class="bar"><div class="lb">가짜 합격 · 고치기 전</div><div class="tr"><div class="fl" style="width:15.1%;background:#e0525a"></div></div><div class="vl">15.1%</div></div>
+  <div class="bar"><div class="lb">가짜 합격 · 고친 후</div><div class="tr"><div class="fl y" style="width:12.3%"></div></div><div class="vl">12.3%</div></div>
+  <div class="bar"><div class="lb">가짜 합격 · 꼼꼼 검수</div><div class="tr"><div class="fl y" style="width:1.9%"></div></div><div class="vl">1.9%</div></div>
+  <div class="cards two" style="margin:3mm 0">
+    <div class="card yellow"><div class="t">알게 된 것</div><div class="b">AI 정확도가 <b>85%는 넘어야</b> 무기가 됩니다(75%면 가짜 합격 20%). 꼼꼼 검수는 가짜 합격을 12% → 2%로 줄이지만, 합격본을 받을 확률이 97% → 77%로 떨어지고 AI 호출이 약 2배입니다. <b>납품용에는 켜고, 초안에는 끄는</b> 식이 맞아 보입니다.</div></div>
+    <div class="card"><div class="t">시뮬레이션으로 못 잰 것</div><div class="b">진짜 AI가 진짜 이미지를 <b>맞게 보는지</b>(정확도 자체)와, 영어 수정 지시로 ComfyUI가 실제로 잘 고치는지. 둘 다 PC에서 진짜 이미지로 재야 합니다.</div></div>
+  </div>
+  <div class="note"><b>고친 것 6가지:</b> ① AI 답 해석 강화(번호·합격 표기·좌표 형식·잘린 답) ② 3번까지 다시 묻고, 실패한 장만 건너뛰기, 쉬운 한국어 안내 ③ 수정할 때 AI가 쓴 영어 지시문(fix)을 씀 ④ 검수할 이미지를 1000×1000 정사각형으로 보여 줘 좌표 단위를 하나로 ⑤ 꼼꼼 검수 옵션 ⑥ 이 시뮬레이션을 자동 시험에 넣음(test/simcheck.py)</div>
+</section>
+
+<section class="keep">
+  <h2><span class="n">3</span>무기 9가지 한눈에</h2>
   <table>
     <tr><th style="width:8%">순서</th><th style="width:22%">기능</th><th style="width:40%">한 줄 설명</th><th style="width:14%">난이도</th><th>상태</th></tr>
     <tr class="us"><td>1</td><td>합격할 때까지 자동으로</td><td>만들기 → 검수 → 틀린 곳만 수정 → 재검수를 알아서 반복, 통과한 것만 보여 줌</td><td>보통</td><td><span class="st part">가짜 AI로 시험 통과</span></td></tr>
@@ -141,7 +175,7 @@
 </section>
 
 <section class="keep compact">
-  <h2><span class="n">3</span>경쟁 조사: 남들은 어디까지 하나</h2>
+  <h2><span class="n">4</span>경쟁 조사: 남들은 어디까지 하나</h2>
   <p class="lead"><b>부품 하나하나는 이미 하는 곳이 있습니다.</b> "아무도 안 한다"가 아니라 "기업용·개발자용으로 흩어져 있다"가 정확한 그림입니다.</p>
   <table>
     <tr><th style="width:21%">서비스</th><th style="width:37%">하는 것</th><th style="width:17%">누구를 위한 것</th><th>우리와 겹치는 무기</th></tr>
@@ -162,7 +196,7 @@
 </section>
 
 <section class="keep">
-  <h2><span class="n">4</span>만드는 순서와 위험</h2>
+  <h2><span class="n">5</span>만드는 순서와 위험</h2>
   <div class="cards">
     <div class="card dark"><div class="t">0단계 · 정확도 확인</div><div class="b">검수 AI를 연결해 진짜 이미지 20~30장으로 판정이 맞는지, 위치를 짚는지 확인. 나머지 전부의 전제</div></div>
     <div class="card"><div class="t">1단계 · 자동 반복</div><div class="b">무기 1. 이미 만든 부품을 이어 붙임. 반복 횟수 상한을 둬서 무한 반복을 막음</div></div>
@@ -184,7 +218,7 @@
 </section>
 
 <section>
-  <h2><span class="n">5</span>진행 기록</h2>
+  <h2><span class="n">6</span>진행 기록</h2>
   <table class="log">
     <tr><th style="width:16%">날짜</th><th>한 일</th></tr>
     <tr><td>11-30</td><td>PC 프로그램 설치와 실제 생성·수정·업스케일 확인, 화면 구조(홈·작업실·보관함·검수 기록) 완성, 웹 미리보기 공개</td></tr>
@@ -195,13 +229,14 @@
     <tr><td>11-30</td><td>무기 9 앱 안 대화창 첫 버전: 콘티를 장면 카드로 놓기, 대화로 만들기·검수·수정·고르기, 실행 전 확인 버튼 (v2)</td></tr>
     <tr><td>11-30</td><td>홈 화면 개편: 대표님이 시안 2차를 확정해 그대로 앱에 입힘. "기능 나열"에서 "플랫폼 첫 화면"으로</td></tr>
     <tr><td>11-30</td><td>샘플 올리기(운영자 화면): 홈의 모든 빈 자리에 이미지·영상을 올릴 수 있게 함. 영상(mp4·webm) 업로드 추가, 홈에 걸린 파일은 보관함에서 지워지지 않게 보호. 시험 9개 모두 통과 (v3)</td></tr>
+    <tr><td>11-30</td><td>검수 시뮬레이션 3종(AI 답 형식 22가지, 여러 장 중 실패, 자동 반복 4,000회)으로 약점을 찾고 고침. 문제없음 8→20, 멈춤 3→0, 가짜 합격 1→0. 시험 10개 모두 통과 (v4)</td></tr>
   </table>
 </section>
 
 <div class="todo">
   <h3>이번 주 할 일</h3>
   <div class="it"><div class="bx"></div><div class="tx"><b>검수 AI 연결 (대표님)</b><span>PC에 Ollama와 이미지를 보는 모델을 설치하거나, 설정에 Claude API 키 입력. 둘 중 하나면 됩니다</span></div></div>
-  <div class="it"><div class="bx"></div><div class="tx"><b>샘플 고르기 (대표님)</b><span>홈에 걸 대표 영상 1~3개, 프리셋 예시 6장, 검수 통과 작품 몇 장. 구글 드라이브의 작업물 중 고르시면 운영자 화면에서 올립니다</span></div></div>
+  <div class="it"><div class="bx"></div><div class="tx"><b>꼼꼼 검수를 언제 켤지 정하기 (대표님)</b><span>납품용에는 켜고 초안에는 끄는 안을 추천합니다. 기본값을 켜 둘지 꺼 둘지 알려 주세요</span></div></div>
   <div class="it"><div class="bx"></div><div class="tx"><b>휴대폰으로 새 홈 보기 (대표님)</b><span>웹 미리보기 주소에서 홈과 "운영자 화면 · 샘플"을 눌러 보고, 순서·크기·색 중 고칠 곳 알려 주기</span></div></div>
   <div class="it"><div class="bx"></div><div class="tx"><b>PC 켜고 알려 주기 (대표님)</b><span>새 파일을 넣고 start.bat을 다시 실행해야 최신 기능이 PC에 적용됩니다</span></div></div>
   <div class="it"><div class="bx"></div><div class="tx"><b>진짜 이미지 20~30장으로 정확도 확인 (함께)</b><span>최근 작업물 중 손·얼굴·로고가 틀린 것과 맞는 것을 섞어 검수하고, AI 판정과 대표님 판정을 비교</span></div></div>
