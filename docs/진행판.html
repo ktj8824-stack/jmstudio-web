@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>JM 스튜디오 무기 진행판 v2</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  @page cover { size: A4; margin: 0; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: "Noto Sans CJK KR", sans-serif; color: #1c2230; font-size: 11pt; line-height: 1.65; }
+  .cover { page: cover; width: 210mm; height: 297mm; background: #12151d; color: #f3f1ea; padding: 26mm 20mm 20mm 20mm; position: relative; break-after: page; }
+  .cover .tag { display: inline-block; border: 1px solid #f2c230; color: #f2c230; font-size: 10pt; padding: 3px 12px; border-radius: 20px; letter-spacing: 1px; }
+  .cover h1 { font-size: 34pt; line-height: 1.25; margin: 14mm 0 6mm 0; font-weight: 900; }
+  .cover h1 span { color: #f2c230; }
+  .cover .one { font-size: 14pt; color: #d7d3c6; margin-bottom: 12mm; max-width: 150mm; }
+  .cover .meta { font-size: 10pt; color: #8f93a0; }
+  .cover .analogy { background: #1d2230; border-left: 4px solid #f2c230; padding: 6mm 7mm; border-radius: 0 8px 8px 0; margin: 10mm 0; }
+  .cover .analogy b { color: #f2c230; display: block; font-size: 10pt; margin-bottom: 2mm; letter-spacing: 1px; }
+  .cover .analogy p { margin: 0; font-size: 12.5pt; line-height: 1.6; }
+  .stars { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin-top: 8mm; }
+  .star { background: #1d2230; border-radius: 8px; padding: 5mm 6mm; }
+  .star .k { font-size: 10pt; color: #8f93a0; }
+  .star .v { font-size: 15pt; color: #f2c230; letter-spacing: 2px; margin: 1mm 0; }
+  .star .d { font-size: 9.5pt; color: #c3c0b5; line-height: 1.5; }
+  .cover .foot { position: absolute; bottom: 14mm; left: 20mm; right: 20mm; font-size: 9pt; color: #6f7380; border-top: 1px solid #2a3040; padding-top: 4mm; }
+
+  h2 { break-inside: avoid; page-break-inside: avoid; font-size: 18pt; margin: 0 0 4mm 0; display: flex; align-items: center; gap: 4mm; break-after: avoid; }
+  h2 .n { background: #12151d; color: #f2c230; width: 11mm; height: 11mm; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 13pt; flex: none; }
+  h3 { font-size: 12.5pt; margin: 6mm 0 2mm 0; break-after: avoid; }
+  section { margin-bottom: 9mm; } section.keep { break-before: page; }
+  .newpage { break-before: page; }
+  p { margin: 0 0 3mm 0; }
+  .lead { font-size: 12pt; color: #39404f; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4mm; margin: 4mm 0; }
+  .cards.two { grid-template-columns: 1fr 1fr; }
+  .card { border: 1px solid #dcdfe6; border-radius: 8px; padding: 4mm 5mm; break-inside: avoid; background: #fff; }
+  .card .t { font-weight: 700; font-size: 11.5pt; margin-bottom: 1.5mm; }
+  .card .b { font-size: 10pt; color: #4a5160; line-height: 1.55; }
+  .card.dark { background: #12151d; color: #f3f1ea; border: none; }
+  .card.dark .b { color: #c9c6ba; }
+  .card.yellow { background: #fff7d6; border-color: #f2c230; }
+  .hyp { display: inline-block; background: #ffe9c7; color: #8a4b00; font-size: 8.5pt; font-weight: 700; padding: 1px 7px; border-radius: 10px; margin-left: 2mm; vertical-align: middle; }
+  .fact { display: inline-block; background: #dff3e6; color: #1b6a3a; font-size: 8.5pt; font-weight: 700; padding: 1px 7px; border-radius: 10px; margin-left: 2mm; vertical-align: middle; }
+  .flow { display: flex; align-items: stretch; gap: 0; margin: 5mm 0; break-inside: avoid; }
+  .step { flex: 1; background: #f4f5f8; border-radius: 8px; padding: 4mm 3.5mm; text-align: center; }
+  .step .no { font-size: 9pt; color: #8a6d00; font-weight: 700; }
+  .step .nm { font-weight: 700; font-size: 11.5pt; margin: 1mm 0; }
+  .step .ds { font-size: 9.3pt; color: #4a5160; line-height: 1.5; }
+  .step.hl { background: #12151d; color: #fff; }
+  .step.hl .no { color: #f2c230; } .step.hl .ds { color: #c9c6ba; }
+  .arrow { flex: none; width: 7mm; display: flex; align-items: center; justify-content: center; color: #9aa0ad; font-size: 14pt; }
+  table { width: 100%; border-collapse: collapse; font-size: 9.6pt; margin: 4mm 0; break-inside: avoid; }
+  th { background: #12151d; color: #fff; text-align: left; padding: 2.5mm 3mm; font-weight: 700; }
+  td { border-bottom: 1px solid #e3e6ec; padding: 2.5mm 3mm; vertical-align: top; line-height: 1.5; }
+  tr.us td { background: #fff7d6; font-weight: 700; }
+  .check { border: 1px solid #dcdfe6; border-radius: 8px; padding: 4mm 5mm; margin: 4mm 0; break-inside: avoid; }
+  .check .row { display: flex; justify-content: space-between; padding: 1.6mm 0; border-bottom: 1px dashed #e3e6ec; font-size: 10.3pt; }
+  .check .row:last-child { border-bottom: none; }
+  .ok { color: #1b6a3a; font-weight: 700; } .ng { color: #b3261e; font-weight: 700; }
+  .bars { margin: 4mm 0; break-inside: avoid; }
+  .bar { display: flex; align-items: center; margin: 2.2mm 0; font-size: 10pt; }
+  .bar .lb { width: 52mm; flex: none; }
+  .bar .tr { flex: 1; background: #eef0f4; border-radius: 4px; height: 7mm; position: relative; }
+  .bar .fl { background: #3b4a6b; height: 7mm; border-radius: 4px; }
+  .bar .fl.y { background: #f2c230; }
+  .bar .vl { width: 20mm; flex: none; text-align: right; font-weight: 700; }
+  .note { font-size: 9.3pt; color: #5b6272; background: #f4f5f8; border-radius: 6px; padding: 3mm 4mm; margin: 3mm 0; break-inside: avoid; }
+  ul { margin: 2mm 0 3mm 0; padding-left: 5mm; } li { margin-bottom: 1.5mm; }
+  .todo { background: #12151d; color: #f3f1ea; border-radius: 10px; padding: 5mm 7mm; break-inside: avoid; }
+  .todo h3 { color: #f2c230; margin-top: 0; font-size: 14pt; }
+  .todo .it { display: flex; gap: 4mm; padding: 1.8mm 0; border-bottom: 1px solid #2a3040; }
+  .todo .it:last-child { border-bottom: none; }
+  .todo .bx { width: 5mm; height: 5mm; border: 1.5px solid #f2c230; border-radius: 3px; flex: none; margin-top: 1.5mm; }
+  .todo .tx b { display: block; } .todo .tx span { font-size: 9.8pt; color: #c9c6ba; }
+  .src { font-size: 7.8pt; color: #5b6272; line-height: 1.55; }
+  .src li { margin-bottom: 1mm; word-break: break-all; }
+
+  .st{display:inline-block;font-size:8.5pt;font-weight:700;padding:1px 8px;border-radius:10px;white-space:nowrap}
+  .st.done{background:#dff3e6;color:#1b6a3a}.st.part{background:#fff1c2;color:#7a5a00}.st.todo2{background:#e9ecf2;color:#4a5160}.st.risk{background:#ffe0dc;color:#9b1c14}
+  .log td:first-child{white-space:nowrap;font-weight:700}
+</style>
+</head>
+<body>
+<div class="cover">
+  <span class="tag">진행판 v2 · 2026-11-30</span>
+  <h1>JM 스튜디오<br><span>무기 9가지</span></h1>
+  <div class="one">검수 결과를 "점수"로 끝내지 않고 다음 행동에 자동으로 쓰는 기능 8가지와, 그 전부를 말로 부리는 대화창. 만들 때마다 이 문서를 고쳐 갑니다.</div>
+  <div class="analogy"><b>비유로 보면</b><p>지금까지 만든 검수는 <b style="display:inline;color:#fff;font-size:inherit;letter-spacing:0">시험 채점</b>입니다. 무기들은 채점 뒤에 붙는 <b style="display:inline;color:#fff;font-size:inherit;letter-spacing:0">자동 오답 정리와 재시험</b>입니다. 틀린 문제만 다시 풀게 하고, 어느 선생(모델)이 어느 과목을 잘 가르치는지 기록합니다.</p></div>
+  <div class="stars">
+    <div class="star"><div class="k">돈 아끼는 효과</div><div class="v">★★★★☆</div><div class="d">수십 장 뽑아 고르는 대신 통과한 것만 받는 구조. 실제 절감액은 아직 재지 못함</div></div>
+    <div class="star"><div class="k">남과 다른 정도</div><div class="v">★★★☆☆</div><div class="d">부품 하나하나는 이미 있는 곳이 있음. 개인 창작자용으로 한데 묶은 곳은 이번 조사에서 못 찾음</div></div>
+    <div class="star"><div class="k">만들기 쉬운 정도</div><div class="v">★★★☆☆</div><div class="d">1번은 이미 만든 부품을 잇는 일. 영상 검수와 장점 합치기는 어려움</div></div>
+    <div class="star"><div class="k">검증 상태</div><div class="v">★★☆☆☆</div><div class="d">화면과 흐름은 시험 통과. 실제 검수 AI의 정확도는 아직 미확인</div></div>
+  </div>
+  <div class="foot">JM · 임시 이름 JM 스튜디오 · 이 문서는 기능을 만들 때마다 판을 올려 다시 드립니다</div>
+</div>
+
+<section>
+  <h2><span class="n">1</span>지금 어디까지 왔나</h2>
+  <p class="lead">무기를 붙일 바탕은 이미 있습니다. 다만 "화면이 작동한다"와 "AI 판정이 정확하다"는 다른 이야기입니다.</p>
+  <table>
+    <tr><th style="width:30%">만든 것</th><th style="width:46%">하는 일</th><th>상태</th></tr>
+    <tr><td>캔버스와 프로젝트</td><td>이미지를 자유롭게 놓고, 간격·크기 조절, 묶음, 연결선</td><td><span class="st done">실제 PC 확인</span></td></tr>
+    <tr><td>이미지 만들기·부분 수정·고화질</td><td>내 PC의 ComfyUI로 생성 13초, 부분 수정 10초, 업스케일 7초</td><td><span class="st done">실제 PC 확인</span></td></tr>
+    <tr><td>검수 (항목별 합격·불합격)</td><td>프롬프트를 항목으로 쪼개 이미지마다 판정과 이유</td><td><span class="st part">가짜 AI로만 시험</span></td></tr>
+    <tr><td>틀린 곳 네모 표시</td><td>불합격 항목 위치를 번호 붙은 네모로, 손으로 옮기기 가능</td><td><span class="st part">가짜 AI로만 시험</span></td></tr>
+    <tr><td>그 부분만 고치기 + 재검수</td><td>네모 자리만 다시 뽑고 같은 항목으로 자동 재검수</td><td><span class="st part">가짜 AI로만 시험</span></td></tr>
+    <tr><td>기준과 겹쳐 보기, 키·등신 재기</td><td>반투명 겹침, 밀어서 비교, 선 3개로 등신과 키 차이</td><td><span class="st done">시험 통과</span></td></tr>
+    <tr><td>출처 표시와 모델별 통계</td><td>이미지마다 만든 모델 기록, 모델별 합격률 표, 엑셀 내려받기</td><td><span class="st done">시험 통과</span></td></tr>
+    <tr><td>휴대폰 화면</td><td>목록 보기, 아래 메뉴, 리포트 화면</td><td><span class="st part">실제 폰 미확인</span></td></tr>
+  </table>
+  <div class="note">"실제 PC 확인"은 11-30 대표님 PC에서 직접 잰 것이고, 나머지 상태는 시험 환경 결과입니다. <b>가장 큰 빈칸:</b> 검수 AI(Ollama 또는 Claude API)가 아직 연결되지 않아, 진짜 이미지로 "AI가 맞게 판정하는지, 위치를 제대로 짚는지"를 한 번도 확인하지 못했습니다. 아래 8가지는 모두 이 정확도 위에 서 있습니다.</div>
+</section>
+
+<section class="keep">
+  <h2><span class="n">2</span>무기 9가지 한눈에</h2>
+  <table>
+    <tr><th style="width:8%">순서</th><th style="width:22%">기능</th><th style="width:40%">한 줄 설명</th><th style="width:14%">난이도</th><th>상태</th></tr>
+    <tr class="us"><td>1</td><td>합격할 때까지 자동으로</td><td>만들기 → 검수 → 틀린 곳만 수정 → 재검수를 알아서 반복, 통과한 것만 보여 줌</td><td>보통</td><td><span class="st part">가짜 AI로 시험 통과</span></td></tr>
+    <tr><td>2</td><td>모델 성적표와 자동 선택</td><td>쌓인 검수 기록으로 작업 종류마다 합격률 높은 모델을 골라 줌</td><td>보통</td><td><span class="st part">기록·표까지 완료</span></td></tr>
+    <tr><td>3</td><td>영상 검수</td><td>영상을 장면 사진으로 쪼개 얼굴 변함·손 뭉개짐 구간을 시간줄에 표시</td><td>어려움</td><td><span class="st todo2">시작 전</span></td></tr>
+    <tr><td>4</td><td>기준 잠금</td><td>캐릭터 얼굴·등신, 제품 로고·색을 등록해 모든 결과를 자동 대조</td><td>보통</td><td><span class="st part">기준 사진·등신 재기 완료</span></td></tr>
+    <tr><td>5</td><td>장점 합치기</td><td>여러 장에서 점수 높은 부분끼리 골라 한 장으로 합침</td><td>어려움</td><td><span class="st todo2">시작 전</span></td></tr>
+    <tr><td>6</td><td>프롬프트 처방</td><td>자주 틀리는 항목을 보고 프롬프트를 자동으로 고쳐 다음 생성에 반영</td><td>쉬움</td><td><span class="st todo2">시작 전</span></td></tr>
+    <tr><td>7</td><td>싸게 뽑고 비싸게 마무리</td><td>싼 모델로 초안 → 통과한 것만 비싼 모델로 고화질·영상화, 절약액 표시</td><td>보통</td><td><span class="st todo2">웹 단계</span></td></tr>
+    <tr class="us"><td>9</td><td>앱 안 대화창 (AI 조수)</td><td>말로 대본·콘티를 짜서 장면 카드로 놓고, 만들기·검수·수정까지 시킴. 대표님 제안</td><td>보통</td><td><span class="st part">첫 버전 시험 통과</span></td></tr>
+    <tr><td>8</td><td>납품용 검수 리포트</td><td>"이 기준으로 통과"를 표시 그림과 함께 PDF·링크로 내보내기</td><td>쉬움</td><td><span class="st todo2">시작 전</span></td></tr>
+  </table>
+  <h3>이것들이 서로 어떻게 이어지나</h3>
+  <div class="flow">
+    <div class="step"><div class="no">①</div><div class="nm">만들기</div><div class="ds">프롬프트로 여러 장</div></div><div class="arrow">→</div>
+    <div class="step"><div class="no">②</div><div class="nm">검수</div><div class="ds">항목별 판정, 위치 표시</div></div><div class="arrow">→</div>
+    <div class="step hl"><div class="no">③ 무기 1</div><div class="nm">틀린 곳만 수정</div><div class="ds">네모 자리만 다시 뽑음</div></div><div class="arrow">→</div>
+    <div class="step"><div class="no">④</div><div class="nm">재검수</div><div class="ds">통과할 때까지 ②~④</div></div><div class="arrow">→</div>
+    <div class="step hl"><div class="no">⑤ 무기 2</div><div class="nm">기록이 쌓임</div><div class="ds">모델 성적표 → 다음엔 잘하는 모델로</div></div>
+  </div>
+  <div class="note">3번(영상)과 4번(기준 잠금)은 ②의 "무엇을 검사하나"를 넓히는 일이고, 6번(프롬프트 처방)과 7번(싸게 뽑기)은 ①을 똑똑하게 만드는 일입니다. 8번은 결과를 밖으로 내보내는 포장입니다. <b>9번 대화창은 이 전부의 운전대</b>입니다. 복사·붙여넣기 없이 말 한 줄로 ①~④를 부립니다.</div>
+</section>
+
+<section class="keep">
+  <h2><span class="n">3</span>경쟁 조사: 남들은 어디까지 하나</h2>
+  <p class="lead"><b>부품 하나하나는 이미 하는 곳이 있습니다.</b> "아무도 안 한다"가 아니라 "기업용·개발자용으로 흩어져 있다"가 정확한 그림입니다.</p>
+  <table>
+    <tr><th style="width:21%">서비스</th><th style="width:37%">하는 것</th><th style="width:17%">누구를 위한 것</th><th>우리와 겹치는 무기</th></tr>
+    <tr><td>Photoroom Visual QA</td><td>상품 이미지를 실물과 대조해 점수를 매기고, 기준 미달이면 다시 만들거나 고치는 반복 구조. 출시 시점 평가는 식품·패션</td><td>대기업 쇼핑몰</td><td>1번, 4번</td></tr>
+    <tr><td>Scenario Quality Gate</td><td>브랜드 지침 일치도와 AI 티(결함) 두 가지를 0~100점으로 채점, 통과·주의·불합격</td><td>기업 요금제 추가 기능</td><td>검수 자체, 4번</td></tr>
+    <tr><td>Krea Auto · Freepik Auto</td><td>프롬프트를 보고 모델을 자동으로 고름</td><td>일반 사용자</td><td>2번 (일부)</td></tr>
+    <tr><td>Runware Model Router</td><td>품질·속도·가격 우선순위와 가격 상한을 주면 모델을 골라 실행</td><td>개발자</td><td>2번, 7번 (일부)</td></tr>
+    <tr><td>Higgsfield Soul ID</td><td>인물을 한 번 학습시켜 같은 얼굴로 계속 생성</td><td>일반 사용자</td><td>4번 (예방 쪽)</td></tr>
+    <tr><td>TwelveLabs QC 노드</td><td>영상에서 뭉개진 손 등을 시간과 함께 짚는 검수 단계를 만드는 방법 안내</td><td>개발자</td><td>3번</td></tr>
+    <tr><td>뉴테이크 캔버스 에이전트 · Higgsfield Copilot</td><td>앱 안에서 AI에게 말로 작업을 시키는 기능 (뉴테이크는 연결 안내문에서, Higgsfield는 메뉴 이름으로만 확인. 세부 기능은 미조사)</td><td>일반 사용자</td><td>9번</td></tr>
+    <tr class="us"><td>JM 스튜디오</td><td>검수 → 틀린 곳 표시 → 그 부분만 수정 → 재검수 → 모델 성적표를 한 화면에서</td><td>개인 창작자, 한국어</td><td>—</td></tr>
+  </table>
+  <div class="cards two" style="margin:3mm 0">
+    <div class="card yellow"><div class="t">우리가 설 자리 <span class="hyp">가설</span></div><div class="b">① 기업용이 아닌 개인 창작자용 ② 점수만이 아니라 "어디가 틀렸는지 그림으로, 그 자리만 수정" ③ 모델 선택을 프롬프트 추측이 아니라 내 검수 기록으로. 이 세 가지를 한데 묶은 곳은 이번 조사 범위에서 찾지 못했습니다.</div></div>
+    <div class="card"><div class="t">조심할 점</div><div class="b">Soul ID 같은 기능은 틀리기 전에 막는 방식이고, 우리는 틀린 뒤에 잡는 방식입니다. 둘은 경쟁이 아니라 함께 쓰는 관계입니다. 또 큰 회사가 같은 기능을 일반 요금제로 내리면 차이는 빨리 줄어듭니다.</div></div>
+  </div>
+  <div class="note"><b>대화창:</b> "앱 안에 대화창"만으로는 남과 다르지 않습니다. 우리 것은 검수 결과를 알아서 "3번 손만 고쳐 줘"가 된다는 점이 다릅니다 <span class="hyp">가설</span>. <b>영상 검수:</b> invideo 안내 글은 다 만든 영상을 훑어 틀린 곳을 짚는 기능이 아직 믿을 만한 일반 사용자용이 아니라는 취지로 적고 있습니다. 검색 5회 범위의 조사라 빠진 서비스가 있을 수 있습니다.</div>
+</section>
+
+<section class="keep">
+  <h2><span class="n">4</span>만드는 순서와 위험</h2>
+  <div class="cards">
+    <div class="card dark"><div class="t">0단계 · 정확도 확인</div><div class="b">검수 AI를 연결해 진짜 이미지 20~30장으로 판정이 맞는지, 위치를 짚는지 확인. 나머지 전부의 전제</div></div>
+    <div class="card"><div class="t">1단계 · 자동 반복</div><div class="b">무기 1. 이미 만든 부품을 이어 붙임. 반복 횟수 상한을 둬서 무한 반복을 막음</div></div>
+    <div class="card"><div class="t">2단계 · 성적표 활용</div><div class="b">무기 2, 6. 기록이 수십 장 이상 쌓여야 의미가 생김</div></div>
+    <div class="card"><div class="t">3단계 · 기준 잠금</div><div class="b">무기 4. 얼굴·로고·색 대조 항목을 기준 등록 한 번으로 자동 생성</div></div>
+    <div class="card"><div class="t">4단계 · 영상</div><div class="b">무기 3. 대표님의 WAN 영상 작업 흐름과 연결. 장면 추출부터</div></div>
+    <div class="card"><div class="t">웹 단계</div><div class="b">무기 7, 8과 로그인·요금·여러 모델 연결. PC판이 자리 잡은 뒤</div></div>
+  </div>
+  <h3>위험</h3>
+  <table>
+    <tr><th style="width:30%">위험</th><th style="width:40%">왜 문제인가</th><th>대비</th></tr>
+    <tr><td>검수 AI가 틀리게 판정 <span class="st risk">가장 큼</span></td><td>틀린 판정으로 자동 수정하면 멀쩡한 곳을 망가뜨림</td><td>0단계에서 먼저 확인. 사람이 판정을 뒤집을 수 있게 유지</td></tr>
+    <tr><td>위치를 부정확하게 짚음</td><td>엉뚱한 자리를 다시 뽑음</td><td>네모를 넉넉히 잡고, 자동 반복에서는 위치가 없는 항목은 새로 뽑기로 처리</td></tr>
+    <tr><td>자동 반복이 끝나지 않음</td><td>시간과 전기(웹에서는 크레딧) 낭비</td><td>반복 횟수 상한, 중지 버튼, 가장 나은 것 남기기</td></tr>
+    <tr><td>대화 AI 비용</td><td>Claude API는 쓴 만큼 돈이 나감. 웹으로 열면 사용자 대화 비용을 우리가 냄</td><td>PC판은 대표님 키 사용. 두뇌를 바꿔 끼울 수 있게 유지. 웹 요금 설계에 포함</td></tr>
+    <tr><td>대화 한 줄로 낭비 발생</td><td>말 한마디에 수십 장이 뽑힐 수 있음</td><td>시간·돈이 드는 일은 카드의 버튼을 눌러야 실행</td></tr>
+    <tr><td>부분 수정 이음새가 어색함 <span class="hyp">가설</span></td><td>고친 자리만 티가 남</td><td>바꾸는 정도 조절, 손 인식 부품으로 모양대로 따기</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="n">5</span>진행 기록</h2>
+  <table class="log">
+    <tr><th style="width:16%">날짜</th><th>한 일</th></tr>
+    <tr><td>11-30</td><td>PC 프로그램 설치와 실제 생성·수정·업스케일 확인, 화면 구조(홈·작업실·보관함·검수 기록) 완성, 웹 미리보기 공개</td></tr>
+    <tr><td>11-30</td><td>휴대폰 전용 화면, 출처 표시, 모델별 통계, 검수 기준 저장</td></tr>
+    <tr><td>11-30</td><td>검수 리포트: 틀린 곳 네모 표시, 그 부분만 고치기와 자동 재검수, 기준 겹쳐 보기, 키·등신 재기</td></tr>
+    <tr><td>11-30</td><td>무기 8가지 정리와 경쟁 조사 (이 문서 v1)</td></tr>
+    <tr><td>11-30</td><td>무기 1 "합격할 때까지 자동으로" 완성 (가짜 AI 시험: 4회 반복, 5장 중 1장 통과로 정상 종료)</td></tr>
+    <tr><td>11-30</td><td>무기 9 앱 안 대화창 첫 버전: 콘티를 장면 카드로 놓기, 대화로 만들기·검수·수정·고르기, 실행 전 확인 버튼 (v2)</td></tr>
+  </table>
+</section>
+
+<div class="todo">
+  <h3>이번 주 할 일</h3>
+  <div class="it"><div class="bx"></div><div class="tx"><b>검수 AI 연결 (대표님)</b><span>PC에 Ollama와 이미지를 보는 모델을 설치하거나, 설정에 Claude API 키 입력. 둘 중 하나면 됩니다</span></div></div>
+  <div class="it"><div class="bx"></div><div class="tx"><b>PC 켜고 알려 주기 (대표님)</b><span>새 파일을 넣고 start.bat을 다시 실행해야 최신 기능이 PC에 적용됩니다</span></div></div>
+  <div class="it"><div class="bx"></div><div class="tx"><b>진짜 이미지 20~30장으로 정확도 확인 (함께)</b><span>최근 작업물 중 손·얼굴·로고가 틀린 것과 맞는 것을 섞어 검수하고, AI 판정과 대표님 판정을 비교</span></div></div>
+  <div class="it"><div class="bx"></div><div class="tx"><b>실제 PC에서 무기 1과 대화창 검증 (함께)</b><span>둘 다 가짜 AI로만 시험했습니다. 진짜 AI가 콘티를 쓸 만하게 짜는지, 자동 반복이 실제로 합격본을 내는지 확인</span></div></div>
+</div>
+
+<section style="margin-top:5mm;margin-bottom:0">
+  <h3 style="margin-top:0">출처</h3>
+  <ul class="src">
+    <li>Photoroom Visual QA 소개 (점수, 재시도 반복, 식품·패션): https://www.photoroom.com/uk/enterprise/visual-qa · https://www.photoroom.com/blog/automate-product-image-quality-assurance-at-scale</li>
+    <li>Scenario Quality Gate (기업 요금제 추가 기능, 두 가지 점수): https://www.scenario.com/blog/ai-brand-compliance-quality-gate-scenario · https://help.scenario.com/articles/2736460711-quality-gate-score-generations-for-brand-fit-and-ai-quality</li>
+    <li>Krea Auto 모델: https://www.krea.ai/models/auto · Freepik 이미지 모델 안내(Auto): https://kr.freepik.com/ai/docs/image-ai-models</li>
+    <li>Runware Model Router: https://runware.ai/model-router</li>
+    <li>Higgsfield Soul ID: https://higgsfield.ai/blog/keep-ai-character-consistent</li>
+    <li>TwelveLabs "The QC Node": https://www.twelvelabs.io/blog/the-qc-node</li>
+    <li>invideo 안내 글 (영상 사후 검수의 현재 수준): https://invideo.io/faq/can-ai-automatically-detect-character-consistency-errors/</li>
+    <li>뉴테이크 에이전트는 뉴테이크 연결 안내문, Higgsfield Copilot은 사이트 메뉴(https://higgsfield.ai/blog/how-to-turn-photo-into-consistent-ai-persona-creator 하단)에서 이름만 확인했습니다.</li>
+    
+  </ul>
+</section>
+</body></html>

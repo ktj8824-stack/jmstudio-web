@@ -1,0 +1,4 @@
+pc/data/
+__pycache__/
+test/*.png
+*.pyc

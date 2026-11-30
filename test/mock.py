@@ -1,0 +1,62 @@
+import json, io, re, sys, threading, uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from PIL import Image, ImageDraw
+UP={}; JOBS={}; LOG=[]
+def png(im):
+    b=io.BytesIO(); im.save(b,'PNG'); return b.getvalue()
+class C(BaseHTTPRequestHandler):
+    def log_message(self,*a): pass
+    def j(self,o,code=200):
+        b=json.dumps(o).encode(); self.send_response(code); self.send_header('Content-Type','application/json'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b)
+    def do_GET(self):
+        p=self.path
+        if p.startswith('/object_info/'):
+            n=p.split('/')[-1]; f={'CheckpointLoaderSimple':('ckpt_name',['sdxl_base.safetensors','real.safetensors']),'UpscaleModelLoader':('model_name',['4x-UltraSharp.pth'])}.get(n)
+            return self.j({n:{'input':{'required':{f[0]:[f[1]]}}}}) if f else self.j({},404)
+        if p.startswith('/history/'):
+            pid=p.split('/')[-1]; jb=JOBS[pid]; jb['polls']+=1
+            if jb['polls']<2: return self.j({})
+            return self.j({pid:{'status':{'completed':True,'status_str':'success'},'outputs':{'9':{'images':[{'filename':'%s_%d.png'%(pid,i),'subfolder':'JM','type':'output'} for i in range(jb['n'])]}}}})
+        if p.startswith('/view'):
+            fn=re.search(r'filename=([^&]+)',p).group(1); pid=fn.rsplit('_',1)[0]; jb=JOBS[pid]; wf=jb['wf']; kinds=[v['class_type'] for v in wf.values()]
+            if 'LoadImageMask' in kinds:
+                img=[v for v in wf.values() if v['class_type']=='LoadImage'][0]['inputs']['image']; msk=[v for v in wf.values() if v['class_type']=='LoadImageMask'][0]['inputs']['image']
+                a=Image.open(io.BytesIO(UP[img])).convert('RGB'); m=Image.open(io.BytesIO(UP[msk])).convert('L').resize(a.size)
+                out=Image.composite(Image.new('RGB',a.size,(40,90,255)),a,m)
+            elif 'LoadImage' in kinds:
+                img=[v for v in wf.values() if v['class_type']=='LoadImage'][0]['inputs']['image']; a=Image.open(io.BytesIO(UP[img])).convert('RGB'); out=a.resize((a.width*2,a.height*2))
+            else:
+                e=[v for v in wf.values() if v['class_type']=='EmptyLatentImage'][0]['inputs']; out=Image.new('RGB',(e['width'],e['height']),(200,120,60)); ImageDraw.Draw(out).ellipse((80,80,e['width']-80,e['height']-80),fill=(250,250,240))
+            b=png(out); self.send_response(200); self.send_header('Content-Type','image/png'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b); return
+        if p=='/api/tags': return self.j({'models':[{'name':'llava:13b'},{'name':'llama3.2-vision'}]})
+        self.j({},404)
+    def do_POST(self):
+        n=int(self.headers.get('Content-Length') or 0); raw=self.rfile.read(n); p=self.path
+        if p=='/upload/image':
+            bd=self.headers['Content-Type'].split('boundary=')[1].encode(); part=raw.split(b'--'+bd)[1]; head,body=part.split(b'\r\n\r\n',1); name=re.search(rb'filename="([^"]+)"',head).group(1).decode(); UP[name]=body[:-2]
+            return self.j({'name':name,'subfolder':'','type':'input'})
+        if p=='/prompt':
+            wf=json.loads(raw)['prompt']; pid=uuid.uuid4().hex[:10]; n=1
+            for v in wf.values():
+                if v['class_type']=='EmptyLatentImage': n=v['inputs']['batch_size']
+            JOBS[pid]={'wf':wf,'polls':0,'n':n}; LOG.append(sorted(v['class_type'] for v in wf.values())); return self.j({'prompt_id':pid})
+        if p=='/api/chat':
+            d=json.loads(raw); m=d['messages'][0]; q=m['content']; imgs=len(m.get('images',[]))
+            if m.get('role')=='system':
+                u=d['messages'][-1]['content']; LOG.append('chat:'+u[:60].replace('\n',' '))
+                if '콘티' in u.split('[사용자 말]')[-1]: c={'say':'콘티 2장면을 만들었습니다.','actions':[{'type':'scenes','scenes':[{'title':'등장','desc':'테이블 위 텀블러','prompt':'green tumbler on marble table'},{'title':'손','desc':'손에 든 텀블러','prompt':'hand holding green tumbler'}]},{'type':'gen','prompt':'green tumbler on marble table','count':2,'size':'832x1216','auto':False}]}
+                elif '검수' in u.split('[사용자 말]')[-1]: c={'say':'항목을 정하고 검수를 준비했습니다.','actions':[{'type':'checks','items':[{'text':'초록색 텀블러다','must':True},{'text':'대리석 테이블 위다','must':False}]},{'type':'check','images':'all'}]}
+                else: c={'say':'이미지 %d장이 보입니다.'%u.count(' | '),'actions':[{'type':'select','which':'all'}]}
+                return self.j({'message':{'content':json.dumps(c,ensure_ascii=False)}})
+            if '검사 항목으로 나눠라' in q: c={'items':[{'text':'초록색 텀블러다','must':True},{'text':'로고가 정면이다','must':True},{'text':'대리석 테이블 위다','must':False}]}
+            elif '머리 꼭대기' in q: c={'top':100,'chin':230,'bottom':930}
+            elif 'AUTOPASS' in q:
+                JC[0]+=1; k=len(re.findall(r'^\d+\. ',q.split('검사 항목:')[1],re.M)); ok=JC[0]>=5
+                c={'items':[{'n':i+1,'pass':ok or i>0,'reason':'자동 시험 판정','box':None if (ok or i>0) else ([300,300,600,600] if JC[0]%2 else None)} for i in range(k)]}
+            else:
+                k=len(re.findall(r'^\d+\. ',q.split('검사 항목:')[1],re.M)); c={'items':[{'n':i+1,'pass':(i+imgs)%2==0,'reason':'모의 판정 %d (이미지 %d장)'%(i+1,imgs),'box':None if (i+imgs)%2==0 else [500,400,800,700]} for i in range(k)]}
+            return self.j({'message':{'role':'assistant','content':json.dumps(c,ensure_ascii=False)}})
+        self.j({},404)
+JC=[0]
+if __name__=='__main__':
+    ThreadingHTTPServer(('127.0.0.1',int(sys.argv[1])),C).serve_forever()
