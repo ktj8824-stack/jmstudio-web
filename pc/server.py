@@ -115,6 +115,18 @@ def store_image(b):
 
 
 # ---------------- 프로젝트 ----------------
+def load_proj(path):
+    """프로젝트 파일 읽기. 손상됐으면 직전 저장본(.bak)으로 되살린다."""
+    d = load_json(path, None)
+    if isinstance(d, dict):
+        return d
+    b = load_json(path + '.bak', None)
+    if isinstance(b, dict):
+        b['recovered'] = True
+        return b
+    return None
+
+
 def ppath(pid):
     if not isinstance(pid, str) or not PID_RE.match(pid):
         raise ValueError('프로젝트를 찾지 못했습니다')
@@ -132,7 +144,7 @@ def all_projects():
     out = []
     for fn in os.listdir(PROJ):
         if fn.endswith('.json') and PID_RE.match(fn[:-5]):
-            d = load_json(os.path.join(PROJ, fn), None)
+            d = load_proj(os.path.join(PROJ, fn))
             if isinstance(d, dict):
                 out.append((fn[:-5], d))
     out.sort(key=lambda x: -(x[1].get('updated') or 0))
@@ -471,10 +483,10 @@ class H(BaseHTTPRequestHandler):
                     return self.send(200, f.read(), CTYPE[ext], cache=True)
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             if path == '/api/state':
-                d = load_json(ppath((qs.get('p') or [''])[0]), None)
+                d = load_proj(ppath((qs.get('p') or [''])[0]))
                 if d is None:
                     return self.send(404, {'error': '프로젝트를 찾지 못했습니다'})
-                return self.send(200, {'state': d.get('state'), 'name': d.get('name', '')})
+                return self.send(200, {'state': d.get('state'), 'name': d.get('name', ''), 'rev': d.get('rev', 0), 'recovered': bool(d.get('recovered'))})
             if path == '/api/projects':
                 res = []
                 for pid, d in all_projects():
@@ -532,19 +544,25 @@ class H(BaseHTTPRequestHandler):
                 if not isinstance(data, dict) or not isinstance(data.get('nodes'), list):
                     return self.send(400, {'error': '저장할 내용이 올바르지 않습니다'})
                 pid = (urllib.parse.parse_qs(u.query).get('p') or [''])[0]
+                base = (urllib.parse.parse_qs(u.query).get('rev') or [None])[0]
                 with LOCK:
-                    d = load_json(ppath(pid), None)
+                    d = load_proj(ppath(pid))
                     if d is None:
                         return self.send(404, {'error': '프로젝트를 찾지 못했습니다'})
+                    cur = int(d.get('rev', 0))
+                    if base is not None and base.isdigit() and int(base) != cur:
+                        return self.send(409, {'error': 'conflict', 'rev': cur})
+                    d.pop('recovered', None)
                     d['state'] = data
+                    d['rev'] = cur + 1
                     d['updated'] = int(time.time() * 1000)
                     save_json(ppath(pid), d)
-                return self.send(200, {'ok': True})
+                return self.send(200, {'ok': True, 'rev': cur + 1})
             if path == '/api/projects':
                 return self.send(200, {'id': new_project(data.get('name') or '새 프로젝트', data.get('state') if isinstance(data.get('state'), dict) else None)})
             if path == '/api/project/rename':
                 with LOCK:
-                    d = load_json(ppath(data.get('id')), None)
+                    d = load_proj(ppath(data.get('id')))
                     if d is None:
                         return self.send(404, {'error': '프로젝트를 찾지 못했습니다'})
                     d['name'] = str(data.get('name') or '')[:80] or d.get('name', '')

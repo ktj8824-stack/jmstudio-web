@@ -398,7 +398,7 @@ if(window.JM_WEB){(function(){
     if(path==='/api/projects'){var id=rid(12),now=Date.now();P[id]={name:String(body.name||'새 프로젝트').slice(0,80),created:now,updated:now,state:body.state||null};saveP(P);return J({id:id})}
     if(path==='/api/project/rename'){if(P[body.id]){P[body.id].name=String(body.name||P[body.id].name).slice(0,80);saveP(P)}return J({ok:true})}
     if(path==='/api/project/delete'){delete P[body.id];saveP(P);return J({ok:true})}
-    if(path==='/api/state'){var d=P[q.p];if(!d)return J({error:'프로젝트를 찾지 못했습니다'},404);if(method==='GET')return J({state:d.state,name:d.name});d.state=body;d.updated=Date.now();if(!saveP(P))return J({error:'브라우저 저장 공간이 부족합니다'},500);return J({ok:true})}
+    if(path==='/api/state'){var d=P[q.p];if(!d)return J({error:'프로젝트를 찾지 못했습니다'},404);if(method==='GET')return J({state:d.state,name:d.name,rev:d.rev||0});var cur=d.rev||0;if(q.rev!=null&&q.rev!==''&&Number(q.rev)!==cur)return J({error:'conflict',rev:cur},409);d.state=body;d.rev=cur+1;d.updated=Date.now();if(!saveP(P))return J({error:'브라우저 저장 공간이 부족합니다'},500);return J({ok:true,rev:d.rev})}
     if(path==='/api/upload'){var ext=({'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/gif':'gif','video/mp4':'mp4','video/webm':'webm'})[body.type];if(!ext)return J({error:'이미지·영상 파일이 아닙니다 (png, jpg, webp, gif, mp4, webm만 가능)'},500);var f=rid(16)+'.'+ext,m=Date.now();
       return tx('readwrite',function(st){st.put({blob:body,mtime:m},f)}).then(function(){urls[f]=URL.createObjectURL(body);meta[f]={mtime:m,size:body.size};return J({file:f})},function(){return J({error:'브라우저에 이미지를 저장하지 못했습니다'},500)})}
     if(path==='/api/delete'){var keep={};try{var sv=JSON.parse(localStorage.getItem('jmweb_kv_samples')||'null')||{};[].concat(sv.hero||[],sv.gallery||[],Object.keys(sv.slots||{}).map(function(k){return sv.slots[k]})).forEach(function(it){if(it&&it.file)keep[it.file]=1})}catch(e){}Object.keys(P).forEach(function(id){if(id!==body.p)nodesOf(P[id]).forEach(function(n){keep[n.asset]=1})});var gone=(body.files||[]).filter(function(f){return urls[f]&&!keep[f]});
@@ -463,10 +463,15 @@ function addImages(items){
   render();if(S.nodes.length===fresh.length)fitView();
   fresh.forEach(queueUpload);
 }
+function toPng(f){return new Promise(function(res){var u=URL.createObjectURL(f),im=new Image();im.onload=function(){try{var c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);URL.revokeObjectURL(u);c.toBlob(function(b){res(b?new File([b],f.name.replace(/\.[^.]+$/,'')+'.png',{type:'image/png'}):null)},'image/png')}catch(e){res(null)}};im.onerror=function(){URL.revokeObjectURL(u);res(null)};im.src=u})}
 function readFiles(files){
-  var list=[].slice.call(files).filter(function(f){return /^image\//.test(f.type)});
-  if(!list.length)return;
-  addImages(list.map(function(f){return{src:URL.createObjectURL(f),name:f.name,blob:f}}));
+  var all=[].slice.call(files),list=all.filter(function(f){return /^image\//.test(f.type)||/\.(heic|heif|avif|bmp|tiff?)$/i.test(f.name)});
+  if(!list.length){if(all.length)toast('이미지 파일이 아니라서 올리지 않았습니다.',true);return}
+  Promise.all(list.map(function(f){return /^image\/(png|jpeg|webp|gif)$/.test(f.type)?f:toPng(f)})).then(function(arr){
+    var bad=list.filter(function(f,i){return !arr[i]}).map(function(f){return f.name}),ok=arr.filter(Boolean);
+    if(bad.length)toast('이 브라우저가 열 수 없는 형식이라 뺐습니다: '+bad.join(', ')+' (PNG나 JPG로 바꿔서 올려 주세요)',true);
+    if(ok.length)addImages(ok.map(function(f){return{src:URL.createObjectURL(f),name:f.name,blob:f}}));
+  });
 }
 function demo(){
   var cols=['#4E6E5D','#5B6B8C','#7A5C6B','#6B6A4E','#4E6A7A'],n=20,out=[],done=0;
@@ -823,7 +828,7 @@ function openCompare(){
 function api(path,opt){opt=opt||{};var hd={'X-JM':'1'};for(var k in (opt.headers||{}))hd[k]=opt.headers[k];
   return fetch(path,{method:opt.method||'GET',headers:hd,body:opt.body}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||('오류 '+r.status));return j})})}
 function postJ(path,obj){return api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)})}
-var store={pid:null,pname:'',ready:false,last:null,timer:null,busy:false,dirty:false,upq:Promise.resolve(),upLeft:0,fail:0};
+var store={pid:null,pname:'',ready:false,last:null,timer:null,busy:false,dirty:false,upq:Promise.resolve(),upLeft:0,fail:0,rev:0,base:null,retryT:null};
 window.__store=store;
 function setSave(t,warn){var e=$('save');if(e){e.textContent=t;e.style.color=warn?'#FFD38A':'#B8B5AC'}}
 function keep(n){return n.kind==='txt'||!!n.asset}
@@ -836,45 +841,72 @@ function fullSnap(){
     nodes:S.nodes.filter(keep).map(snap)};
 }
 function saveSoon(){if(!store.ready)return;clearTimeout(store.timer);store.timer=setTimeout(flush,800)}
+function unsavedN(){return S.nodes.filter(function(n){return n.kind!=='txt'&&!n.asset}).length}
+function savedLabel(){var u=unsavedN();if(u)setSave('이미지 '+u+'장 아직 저장 안 됨 — 다시 시도하는 중',true);else setSave('저장됨')}
+function putState(js){return api('/api/state?p='+store.pid+'&rev='+store.rev,{method:'PUT',headers:{'Content-Type':'application/json'},body:js})}
 function flush(){
   if(!store.ready)return;if(store.busy){store.dirty=true;return}
   var js=JSON.stringify(fullSnap());if(js===store.last)return;
   store.busy=true;store.dirty=false;setSave('저장 중…');
-  var pid=store.pid;api('/api/state?p='+pid,{method:'PUT',headers:{'Content-Type':'application/json'},body:js}).then(function(){
-    if(pid!==store.pid)return;store.last=js;store.busy=false;if(store.upLeft<=0)setSave('저장됨');if(store.dirty)flush();
-  },function(e){store.busy=false;setSave('저장하지 못했습니다. 프로그램 창이 켜져 있는지 확인해 주세요.',true);setTimeout(saveSoon,5000)});
+  var pid=store.pid;putState(js).then(function(r){
+    if(pid!==store.pid)return;store.last=js;store.base=JSON.parse(js);if(r&&r.rev)store.rev=r.rev;store.busy=false;if(store.upLeft<=0)savedLabel();announce();if(store.dirty)flush();
+  },function(e){store.busy=false;if(pid!==store.pid)return;
+    if(e&&e.message==='conflict'){setSave('다른 창의 변경을 합치는 중…');syncFromServer(true).then(function(){flush()},function(){setTimeout(saveSoon,3000)});return}
+    setSave('저장하지 못했습니다. 프로그램 창이 켜져 있는지 확인해 주세요. 자동으로 다시 시도합니다.',true);setTimeout(saveSoon,5000)});
 }
+/* 두 창(탭)에서 같은 프로젝트를 열었을 때: 서로 덮어쓰지 않고 합친다 (마지막으로 함께 본 상태 base 기준 3방향 합치기) */
+function eqj(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+function mergeList(B,L,Sv,key){var mb={},ml={},ms={},ids=[];function idx(arr,m){(arr||[]).forEach(function(x){var k=key(x);m[k]=x;if(ids.indexOf(k)<0)ids.push(k)})}idx(Sv,ms);idx(L,ml);idx(B,mb);
+  var out=[];ids.forEach(function(k){var b=mb[k],l=ml[k],v=ms[k];
+    if(l&&v)out.push(b&&eqj(l,b)?v:l);
+    else if(l){if(!b||!eqj(l,b))out.push(l)}
+    else if(v){if(!b||!eqj(v,b))out.push(v)}});return out}
+function merge3(B,L,Sv){B=B||{};Sv=Sv||{nodes:[]};var o={};['v','gap','size','prompt','strict','checks'].forEach(function(k){o[k]=eqj(L[k],B[k])&&Sv[k]!==undefined?Sv[k]:L[k]});
+  o.nodes=mergeList(B.nodes,L.nodes,Sv.nodes,function(n){return n.id});o.groups=mergeList(B.groups,L.groups,Sv.groups,function(g){return g.id});
+  o.links=mergeList(B.links,L.links,Sv.links,function(l){return l.from+'>'+l.to});o.gseq=Math.max(L.gseq||0,Sv.gseq||0);o.seq=Math.max(L.seq||0,Sv.seq||0);return o}
+var mergedToast=0;
+function syncFromServer(conflict){var pid=store.pid;return api('/api/state?p='+pid).then(function(r){if(pid!==store.pid)return;var Sv=r.state||{nodes:[]},L=fullSnap(),M=merge3(store.base,L,Sv);
+  store.rev=r.rev||0;store.base=Sv;store.last=JSON.stringify(Sv);applySnap(M,'sync');render();
+  if(conflict&&Date.now()-mergedToast>8000){mergedToast=Date.now();toast('다른 창에서도 이 프로젝트를 고쳐서, 두 쪽 내용을 합쳤습니다.')}
+  if(JSON.stringify(fullSnap())!==store.last)saveSoon();else savedLabel()})}
+var bc=null;try{bc=new BroadcastChannel('jm-studio');bc.onmessage=function(e){var d=e.data||{};if(store.ready&&d.pid===store.pid&&d.rev>store.rev&&!store.busy)syncFromServer(false)}}catch(_){}
+function announce(){try{if(bc)bc.postMessage({pid:store.pid,rev:store.rev})}catch(_){}}
+/* 창을 닫거나 새로고침할 때 마지막 변경을 바로 보낸다 */
+function flushOut(){if(!store.ready||!store.pid)return;clearTimeout(store.timer);var js=JSON.stringify(fullSnap());if(js===store.last)return;
+  try{fetch('/api/state?p='+store.pid+'&rev='+(store.busy?store.rev+1:store.rev),{method:'PUT',keepalive:js.length<60000,headers:{'X-JM':'1','Content-Type':'application/json'},body:js});store.last=js}catch(_){}}
+window.addEventListener('pagehide',flushOut);
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')flushOut()});
+window.addEventListener('beforeunload',function(e){if(!store.ready)return;if(store.upLeft>0||unsavedN()>0){e.preventDefault();e.returnValue='아직 저장 중인 이미지가 있습니다.';return e.returnValue}});
+function retryUploads(){S.nodes.forEach(function(n){if(n.failed==='retry'&&!n.asset&&n.blob){n.failed=false;queueUpload(n)}})}
 function queueUpload(n){
   if(n.kind==='txt'||n.asset)return;
   store.upLeft++;setSave('이미지 저장 중… '+store.upLeft+'장 남음');
   store.upq=store.upq.then(function(){
     if(S.nodes.indexOf(n)<0)return;
-    return api('/api/upload',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:n.blob}).then(function(r){n.asset=r.file},function(){n.failed=true;store.fail++});
+    return api('/api/upload',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:n.blob}).then(function(r){n.asset=r.file;n.failed=false},function(e){
+      if(e instanceof TypeError||/연결|오류 5\d\d/.test(String(e.message))){n.failed='retry';store.fail++}
+      else{var i=S.nodes.indexOf(n);if(i>=0){S.nodes.splice(i,1);if(els[n.id]){els[n.id].remove();delete els[n.id]}render()}toast('"'+n.name+'"은(는) 저장할 수 없어 캔버스에서 뺐습니다: '+e.message,true)}});
   }).then(function(){
     store.upLeft--;
     if(store.upLeft>0)setSave('이미지 저장 중… '+store.upLeft+'장 남음');
-    else{if(store.fail){setSave('이미지 '+store.fail+'장은 저장하지 못했습니다',true);store.fail=0}saveSoon()}
+    else{if(store.fail){store.fail=0;setSave('이미지 '+unsavedN()+'장 아직 저장 안 됨 — 프로그램 연결을 기다리며 다시 시도하는 중',true);clearTimeout(store.retryT);store.retryT=setTimeout(retryUploads,4000)}saveSoon()}
   });
 }
 function saveNow(){if(!store.ready||!store.pid)return Promise.resolve();clearTimeout(store.timer);var js=JSON.stringify(fullSnap());if(js===store.last)return Promise.resolve();
-  var pid=store.pid;return api('/api/state?p='+pid,{method:'PUT',headers:{'Content-Type':'application/json'},body:js}).then(function(){if(pid===store.pid)store.last=js},function(){})}
+  var pid=store.pid;return putState(js).then(function(r){if(pid===store.pid){store.last=js;store.base=JSON.parse(js);if(r&&r.rev)store.rev=r.rev;announce()}},function(e){if(e&&e.message==='conflict'&&pid===store.pid)return syncFromServer(true).then(function(){var j2=JSON.stringify(fullSnap());if(j2!==store.last)return putState(j2).then(function(r){store.last=j2;store.base=JSON.parse(j2);if(r&&r.rev)store.rev=r.rev},function(){})},function(){})})}
 function resetCanvas(){
   for(var id in els){els[id].remove()}els={};
   S.nodes=[];S.groups=[];S.links=[];S.checks=[];S.prompt='';S.strict=false;S.gseq=0;S.seq=0;S.focus=null;S.panelOpen=false;S.running=false;S.progress='';S.msg='';
-  delete panel.dataset.built;store.ready=false;store.last=null;
+  delete panel.dataset.built;store.ready=false;store.last=null;store.base=null;store.rev=0;
 }
-function initStore(){
-  setSave('불러오는 중…');var pid=store.pid;
-  return api('/api/state?p='+pid).then(function(r){
-    if(pid!==store.pid)return;
-    store.pname=r.name||'';$('pname').textContent=store.pname||'프로젝트';if(V.view==='canvas')$('mtitle').textContent=store.pname;
-    var m=r.state,loaded=[],base=0;
+function applySnap(m,mode){var loaded=[],base=0,old={};S.nodes.forEach(function(n){old[n.id]=n});
     if(m&&Array.isArray(m.nodes)){
       m.nodes.forEach(function(v){
         var isT=v.kind==='txt';
         if(!isT&&!(typeof v.asset==='string'&&/^[A-Za-z0-9_-]+\.(png|jpg|webp|gif)$/.test(v.asset)))return;
         var res=Array.isArray(v.res)?v.res.map(function(q){return{text:String(q.text||''),must:!!q.must,pass:q.pass===true,unk:!!q.unk,fix:String(q.fix||''),reason:String(q.reason||''),edited:!!q.edited,box:normBox(q.box)}}):null;
-        var n={id:String(v.id),ord:Number(v.ord)||0,kind:isT?'txt':'img',x:Number(v.x)||0,y:Number(v.y)||0,w:Number(v.w)||180,h:Number(v.h)||180,name:String(v.name||''),text:String(v.text||''),ref:!!v.ref,res:res,asset:isT?null:v.asset,src:isT?null:IMG(v.asset),sel:false};n.from=String(v.src||'').slice(0,40);n.meas=normMeas(v.meas);
+        var n0={id:String(v.id),ord:Number(v.ord)||0,kind:isT?'txt':'img',x:Number(v.x)||0,y:Number(v.y)||0,w:Number(v.w)||180,h:Number(v.h)||180,name:String(v.name||''),text:String(v.text||''),ref:!!v.ref,res:res,asset:isT?null:v.asset,src:isT?null:IMG(v.asset),sel:false};n0.from=String(v.src||'').slice(0,40);n0.meas=normMeas(v.meas);
+        var n=old[n0.id];if(n&&mode==='sync'){if(n.kind==='txt'&&n.text!==n0.text&&els[n.id]){els[n.id].remove();delete els[n.id]}var sl=n.sel;Object.assign(n,n0);n.sel=sl}else n=n0;
         loaded.push(n);base=Math.max(base,n.ord);
       });
       if(typeof m.gap==='number')S.gap=m.gap;if(typeof m.size==='number')S.size=m.size;
@@ -887,8 +919,17 @@ function initStore(){
       S.gseq=Math.max(Number(m.gseq)||0,S.groups.length);S.seq=Math.max(Number(m.seq)||0,base);
       $('gap').value=S.gap;$('size').value=S.size;
     }
-    var local=S.nodes.slice();local.forEach(function(n){n.ord+=S.seq});S.seq+=local.length;
-    S.nodes=loaded.concat(local);store.ready=true;store.last=m?JSON.stringify(fullSnap()):null;
+    if(mode==='sync'){var keepIds={};loaded.forEach(function(n){keepIds[n.id]=1});var pend=S.nodes.filter(function(n){return !keep(n)&&!keepIds[n.id]});S.nodes.forEach(function(n){if(!keepIds[n.id]&&keep(n)&&els[n.id]){els[n.id].remove();delete els[n.id]}});S.nodes=loaded.concat(pend)}
+    return loaded}
+function initStore(){
+  setSave('불러오는 중…');var pid=store.pid;
+  return api('/api/state?p='+pid).then(function(r){
+    if(pid!==store.pid)return;
+    store.pname=r.name||'';$('pname').textContent=store.pname||'프로젝트';if(V.view==='canvas')$('mtitle').textContent=store.pname;
+    var m=r.state;store.rev=r.rev||0;if(r.recovered)toast('프로젝트 파일이 손상되어 직전 저장본으로 되살렸습니다. 마지막 몇 초의 변경은 빠졌을 수 있습니다.',true);
+    var loaded=applySnap(m,'init');
+    var local=S.nodes.filter(function(n){return loaded.indexOf(n)<0});local.forEach(function(n){n.ord+=S.seq});S.seq+=local.length;
+    S.nodes=loaded.concat(local);store.ready=true;store.base=m||null;store.last=m?JSON.stringify(fullSnap()):null;
     setSave(loaded.length?'불러옴':'저장 준비됨');render();if(loaded.length)fitView();
     local.forEach(queueUpload);
   }).catch(function(){setSave('프로그램에 연결하지 못했습니다. 실행 창이 켜져 있는지 확인해 주세요.',true)});
@@ -901,7 +942,9 @@ function setJobs(msg){$('jobs').textContent=jobsN>0?('작업 중 '+jobsN+'건'+(
 function runJob(body){
   jobsN++;setJobs();
   return postJ('/api/job',body).then(function(r){return new Promise(function(res,rej){(function poll(){
-    api('/api/job/'+r.job).then(function(j){setJobs(j.msg);if(j.status==='done')res(j.files);else if(j.status==='error')rej(new Error(j.msg));else setTimeout(poll,1200)},rej)})()})
+    api('/api/job/'+r.job).then(function(j){r.errs=0;setJobs(j.msg);if(j.status==='done')res(j.files);else if(j.status==='error')rej(new Error(j.msg));else setTimeout(poll,1200)},function(e){
+      if(/없는 작업/.test(String(e.message)))return rej(new Error('프로그램이 다시 켜지면서 이 작업 정보를 잃었습니다. 다시 만들어 주세요. (이미 만들어진 그림은 보관함에 있을 수 있습니다)'));
+      r.errs=(r.errs||0)+1;if(r.errs<=60){setJobs('연결이 끊겨 다시 기다리는 중…');setTimeout(poll,2000)}else rej(new Error('프로그램과 연결이 2분 넘게 끊겨 작업 결과를 받지 못했습니다. 만들어진 그림은 보관함에 있을 수 있습니다.'))})})()})
   }).then(function(f){jobsN--;setJobs();return f},function(e){jobsN--;setJobs();throw e});
 }
 function addFiles(files,names,groupName,from){
