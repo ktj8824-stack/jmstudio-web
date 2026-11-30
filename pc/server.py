@@ -361,6 +361,34 @@ def vision(prompt, images):
     return (r.get('message') or {}).get('content', '')
 
 
+def chat(system, messages):
+    s = settings()
+    msgs = [{'role': m.get('role'), 'content': str(m.get('content', ''))[:20000]} for m in messages if isinstance(m, dict) and m.get('role') in ('user', 'assistant')][-24:]
+    while msgs and msgs[0]['role'] != 'user':
+        msgs.pop(0)
+    if not msgs:
+        raise RuntimeError('보낼 말이 없습니다.')
+    if s['vision_provider'] == 'anthropic':
+        if not s['anthropic_key']:
+            raise RuntimeError('설정에 API 키가 없습니다.')
+        try:
+            r = http_json('https://api.anthropic.com/v1/messages', {'model': s['anthropic_model'], 'max_tokens': 4000, 'system': system, 'messages': msgs},
+                          {'x-api-key': s['anthropic_key'], 'anthropic-version': '2023-06-01'}, 180)
+        except urllib.error.HTTPError as e:
+            raise RuntimeError('대화 AI(API)가 거절했습니다 (%d): %s' % (e.code, e.read().decode('utf-8', 'replace')[:300]))
+        return ''.join(b.get('text', '') for b in r.get('content', []) if b.get('type') == 'text')
+    model = s['ollama_model']
+    if not model:
+        raise RuntimeError('설정에서 AI 모델을 골라 주세요.')
+    try:
+        r = http_json(s['ollama_url'].rstrip('/') + '/api/chat', {'model': model, 'stream': False, 'format': 'json', 'messages': [{'role': 'system', 'content': system}] + msgs, 'options': {'temperature': 0.4}}, timeout=600)
+    except urllib.error.HTTPError as e:
+        raise RuntimeError('Ollama가 거절했습니다 (%d): %s' % (e.code, e.read().decode('utf-8', 'replace')[:300]))
+    except urllib.error.URLError:
+        raise RuntimeError('Ollama에 연결하지 못했습니다. Ollama가 켜져 있는지 확인해 주세요.')
+    return (r.get('message') or {}).get('content', '')
+
+
 def health():
     s = settings()
     ck = comfy_list('CheckpointLoaderSimple', 'ckpt_name')
@@ -550,6 +578,8 @@ class H(BaseHTTPRequestHandler):
                 with LOCK:
                     save_json(SETTINGS, cur)
                 return self.send(200, health())
+            if path == '/api/chat':
+                return self.send(200, {'text': chat(str(data.get('system', ''))[:20000], data.get('messages') if isinstance(data.get('messages'), list) else [])})
             if path == '/api/vision':
                 imgs = [b for b in data.get('images', []) if isinstance(b, str)][:6]
                 return self.send(200, {'text': vision(str(data.get('prompt', '')), imgs)})
