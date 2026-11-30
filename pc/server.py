@@ -26,7 +26,9 @@ DEFAULTS = {
 LOCK = threading.Lock()
 JOBS = {}
 PID_RE = re.compile(r'^[a-z0-9]{6,24}$')
-FILE_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}\.(png|jpg|webp|gif)$')
+FILE_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}\.(png|jpg|webp|gif|mp4|webm)$')
+VIDEO_EXT = ('mp4', 'webm')
+CTYPE = {'png': 'image/png', 'jpg': 'image/jpeg', 'webp': 'image/webp', 'gif': 'image/gif', 'mp4': 'video/mp4', 'webm': 'video/webm'}
 
 
 def load_json(path, default):
@@ -83,13 +85,29 @@ def sniff(b):
         return 'webp'
     if b[:6] in (b'GIF87a', b'GIF89a'):
         return 'gif'
+    if b[4:8] == b'ftyp':
+        return 'mp4'
+    if b[:4] == b'\x1a\x45\xdf\xa3':
+        return 'webm'
     return None
+
+
+def sample_files():
+    """홈 샘플(kv_samples.json)에 걸린 파일 이름들. 보관함에서 지워지지 않게 지킨다."""
+    v = load_json(os.path.join(DATA, 'kv_samples.json'), None)
+    out = set()
+    if isinstance(v, dict):
+        items = list(v.get('hero') or []) + list(v.get('gallery') or []) + list((v.get('slots') or {}).values())
+        for it in items:
+            if isinstance(it, dict) and isinstance(it.get('file'), str):
+                out.add(it['file'])
+    return out
 
 
 def store_image(b):
     ext = sniff(b)
     if not ext:
-        raise ValueError('이미지 파일이 아닙니다 (png, jpg, webp, gif만 가능)')
+        raise ValueError('이미지·영상 파일이 아닙니다 (png, jpg, webp, gif, mp4, webm만 가능)')
     name = uuid.uuid4().hex[:16] + '.' + ext
     with open(os.path.join(IMG, name), 'wb') as f:
         f.write(b)
@@ -450,7 +468,7 @@ class H(BaseHTTPRequestHandler):
                     return self.send(404, {'error': '없는 이미지'})
                 ext = name.rsplit('.', 1)[1]
                 with open(fp, 'rb') as f:
-                    return self.send(200, f.read(), 'image/' + ('jpeg' if ext == 'jpg' else ext), cache=True)
+                    return self.send(200, f.read(), CTYPE[ext], cache=True)
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             if path == '/api/state':
                 d = load_json(ppath((qs.get('p') or [''])[0]), None)
@@ -471,7 +489,7 @@ class H(BaseHTTPRequestHandler):
                         used.setdefault(n['asset'], []).append({'id': pid, 'name': d.get('name', ''), 'label': n.get('name', '')})
                 ims = []
                 for fn in os.listdir(IMG):
-                    if FILE_RE.match(fn):
+                    if FILE_RE.match(fn) and fn.rsplit('.', 1)[1] not in VIDEO_EXT:
                         stt = os.stat(os.path.join(IMG, fn))
                         ims.append({'file': fn, 'mtime': int(stt.st_mtime * 1000), 'size': stt.st_size, 'used': used.get(fn, [])})
                 ims.sort(key=lambda x: -x['mtime'])
@@ -549,7 +567,7 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {'ok': True})
             if path == '/api/delete':
                 moved = 0
-                keep = set()
+                keep = sample_files()
                 for pid, d in all_projects():
                     if pid != data.get('p'):
                         keep.update(n['asset'] for n in node_imgs(d))
