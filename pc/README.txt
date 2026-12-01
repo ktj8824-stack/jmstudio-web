@@ -131,3 +131,9 @@ Flux처럼 불러오는 방식이 다른 모델은 기본 설정으로 안 될 �
   메모리가 부족할 수 있습니다.
 - Ollama의 무료 모델은 미세한 차이(손가락, 작은 글자)를 놓치기
   쉽습니다.
+
+
+[맥에서 실행]
+start.command 를 두 번 누르거나, 터미널에서 이 폴더로 가서 python3 server.py 를 실행합니다.
+처음 받을 때: git clone https://github.com/ktj8824-stack/jmstudio-web.git ~/jmstudio-web
+실행: python3 ~/jmstudio-web/pc/server.py   (최신으로 바꾸기: cd ~/jmstudio-web && git pull)

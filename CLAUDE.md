@@ -26,7 +26,8 @@ AI 이미지를 만들고, 검수하고, 틀린 곳만 고치는 작업실. 뉴�
 pc/              PC 프로그램 (원본). 사용자 PC의 C:\Users\user\Documents\새 폴더\ 에 같은 파일이 있음
   index.html     화면 전체 (바닐라 JS 한 파일). 원본은 이것 하나
   server.py      파이썬 표준 라이브러리만 쓰는 로컬 서버 (127.0.0.1:8765)
-  start.bat      실행 파일 / README.txt / workflows/ (ComfyUI 워크플로 덮어쓰기)
+  start.bat      윈도우 실행 파일 / start.command 맥 실행 파일 / README.txt / workflows/ (ComfyUI 워크플로 덮어쓰기)
+                 맥북에서는 저장소를 ~/jmstudio-web 으로 받아 python3 ~/jmstudio-web/pc/server.py 로 실행한다
 index.html       웹 미리보기 (pc/index.html에서 자동 생성. 직접 고치지 말 것)
 tools/web_shim.js  웹 미리보기에서 서버 대신 브라우저 저장소를 쓰게 하는 코드
 tools/build.py     web_shim.js를 pc/index.html에 다시 넣고 index.html을 만든다
