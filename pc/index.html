@@ -640,9 +640,10 @@ function buildPanel(){
 function drawChecks(){
   saveSoon();var cl=$('cl');if(!cl)return;cl.textContent='';
   S.checks.forEach(function(c,i){
-    var inp=h('input',{type:'text',placeholder:'예: 로고 글자가 정확하다','aria-label':'검사 항목 '+(i+1)});inp.value=c.text;inp.addEventListener('input',function(){c.text=inp.value;saveSoon()});
+    var inp=h('input',{type:'text',placeholder:'예: 로고 글자가 정확하다','aria-label':'검사 항목 '+(i+1)});inp.value=c.text;inp.addEventListener('input',function(){c.text=inp.value;if(c.q){c.q='';if(qrow)qrow.style.display='none'}saveSoon()});var qrow=null;
     var tg=h('button',{cls:'tg'+(c.must?' on':''),text:c.must?'필수':'보통',onclick:function(){c.must=!c.must;drawChecks()}});
     cl.appendChild(h('div',{cls:'row'},[inp,tg,h('button',{cls:'btn ghost','aria-label':'항목 지우기',text:'×',onclick:function(){S.checks.splice(i,1);drawChecks()}})]));
+    if(c.q){var qi=h('input',{type:'text','aria-label':'검사 항목 '+(i+1)+'을 볼 때 AI에게 묻는 질문',style:'flex:1;min-width:0;height:32px;font-size:12px;color:#B8B5AC;background:transparent;border:1px dashed #3A3E47;border-radius:6px;padding:0 8px'});qi.value=c.q;qi.addEventListener('input',function(){c.q=qi.value.trim();saveSoon()});qrow=h('div',{cls:'row qrow',style:'margin:-2px 0 4px 0'},[h('span',{cls:'cap',style:'flex:none',text:'묻는 질문'}),qi]);cl.appendChild(qrow)}
   });
   if(!S.checks.length)cl.appendChild(h('div',{cls:'cap',text:'아직 항목이 없습니다. 프롬프트를 적고 "프롬프트에서 항목 만들기"를 누르거나 직접 추가하세요.'}));
 }
@@ -716,14 +717,17 @@ function delay(ms){return new Promise(function(r){setTimeout(r,ms)})}
 /* 2단계 검수: 조건을 들이밀면 "네"라고 하는 버릇을 피하려고, 먼저 답을 모르는 질문으로 본 것을 받고(관찰), 그 기록만 보고 글로 판정한다.
    진짜 AI(qwen2.5vl:7b) 첫 검증에서 한 번에 묻는 방식은 14개 판정이 전부 합격으로 나왔다. 기준 사진이 있을 때와 2단계가 실패했을 때는 예전 방식(judgeOld)으로 돌아간다. */
 var QC={};
-var Q0='아래는 이미지가 지켜야 할 조건 목록이다. 조건마다, 이미지를 직접 보는 사람에게 물어볼 "열린 질문"으로 바꿔라. 규칙: (1) 질문에 조건의 정답이 되는 낱말(예: 오른손, 초록색, 전신, 주방, 자연광)을 절대 넣지 않는다. (2) 보기를 주지 않는다. (3) "예/아니오"로 답할 수 없는, 본 것을 서술하게 하는 질문으로 쓴다. (4) 물건 이름도 단정하지 말고 "손에 든 물건"처럼 쓴다. 예: "오른손에 초록 텀블러를 들고 있다" → "인물이 손에 든 물건은 무엇이고 몇 개이며 무슨 색인가? 인물 자신의 어느 쪽 손에 들고 있는가?". "전신 사진이다" → "인물의 몸이 머리부터 어디까지 화면에 보이는가? 발이 화면 안에 있는가?". 한국어. 조건과 같은 번호를 쓴다. JSON만 출력: {"questions":[{"n":1,"q":"..."}]}\n\n조건 목록:\n';
+var Q0='아래는 이미지가 지켜야 할 조건 목록이다. 조건마다, 이미지를 직접 보는 사람에게 물어볼 "열린 질문"으로 바꿔라. 규칙: (1) 질문에 조건의 정답이 되는 낱말(예: 오른손, 초록색, 전신, 주방, 자연광)을 절대 넣지 않는다. (2) 보기를 주지 않는다. (3) "예/아니오"로 답할 수 없는, 본 것을 서술하게 하는 질문으로 쓴다. (4) 물건 이름도 단정하지 말고 "손에 든 물건"처럼 쓴다. (5) 그 조건을 판정하는 데 필요한 사실을 빠짐없이 묻는다. 장소 조건이면 "분위기"가 아니라 "인물이 있는 곳은 어떤 장소인가? 주변에 무엇이 보이는가? 밝기는 어떤가?"처럼 묻는다. 예: "오른손에 초록 텀블러를 들고 있다" → "인물이 손에 든 물건은 무엇이고 몇 개이며 무슨 색인가? 인물 자신의 어느 쪽 손에 들고 있는가?". "전신 사진이다" → "인물의 몸이 머리부터 어디까지 화면에 보이는가? 발이 화면 안에 있는가?". 한국어. 조건과 같은 번호를 쓴다. JSON만 출력: {"questions":[{"n":1,"q":"..."}]}\n\n조건 목록:\n';
 var Q1='첨부한 이미지를 보고 아래 질문에 하나씩 답하라. 이미지는 1000×1000 정사각형 가운데에 놓여 있고 남는 회색 여백은 이미지가 아니다. 이미지에서 실제로 보이는 것만 구체적으로 서술한다. 추측하지 말고, 보이지 않으면 "보이지 않음"이라고 쓴다. 왼쪽·오른쪽은 인물 자신의 기준으로 쓰고, 화면에서 어느 쪽인지도 함께 적는다(인물이 정면을 보면 화면 왼쪽이 인물의 오른쪽). 물건은 개수, 종류, 재질, 색을 적는다. 몸이 보이는 범위는 "머리부터 ○○까지"로 쓰고 발이 화면 안에 있는지 적는다. 한국어. 질문과 같은 번호를 쓴다. JSON만 출력: {"answers":[{"n":1,"a":"..."}]}\n\n질문:\n';
 function byNo(arr,k){for(var i=0;i<arr.length;i++){if(arr[i]&&Number(arr[i].n)===k+1)return arr[i]}return arr[k]&&arr[k].n==null?arr[k]:null}
 function obsQuestions(sample,checks,signal){
-  var lines=checks.map(function(c,k){return (k+1)+'. '+c.text}).join('\n'),c=QC[lines];if(c&&c.qs)return Promise.resolve(c.qs);
-  if(c&&c.fail&&Date.now()-c.fail<120000)return Promise.reject(new Error('2단계 질문을 만들지 못했습니다'));
+  /* 질문은 검수 항목에 붙여 저장한다(c.q). 검수할 때마다 새로 만들면 질문 문장이 달라져 결과도 흔들린다. */
+  if(checks.every(function(c){return c.q}))return Promise.resolve(checks.map(function(c){return c.q}));
+  var lines=checks.map(function(c,k){return (k+1)+'. '+c.text}).join('\n'),c0=QC[lines];
+  if(c0&&c0.fail&&Date.now()-c0.fail<120000)return Promise.reject(new Error('2단계 질문을 만들지 못했습니다'));
   return sample.json(Q0+lines,{text:true,signal:signal}).then(function(v){var o=parseJson(v),arr=o&&(Array.isArray(o.questions)?o.questions:pickArr(o));if(!Array.isArray(arr))throw new Error('질문 형식 오류');
-    var qs=checks.map(function(_,k){var a=byNo(arr,k);return a?String(a.q||a.question||a['질문']||'').trim():''});if(qs.some(function(x){return !x}))throw new Error('질문 개수가 맞지 않습니다');QC[lines]={qs:qs};return qs})
+    var qs=checks.map(function(c,k){if(c.q)return c.q;var a=byNo(arr,k);return a?String(a.q||a.question||a['질문']||'').trim().slice(0,400):''});if(qs.some(function(x){return !x}))throw new Error('질문 개수가 맞지 않습니다');
+    checks.forEach(function(c,k){c.q=qs[k];S.checks.forEach(function(o){if(o!==c&&o.text===c.text&&!o.q)o.q=qs[k]})});saveSoon();if(panel.dataset.built&&$('cl'))drawChecks();return qs})
     .catch(function(e){if(!isFatal(e))QC[lines]={fail:Date.now()};throw e});
 }
 function locateFails(sample,sv,res,signal){
@@ -872,7 +876,7 @@ function fullSnap(){
   var ok={};S.nodes.forEach(function(n){if(keep(n))ok[n.id]=1});
   var gs=S.groups.map(function(g){return{id:g.id,name:g.name,c:g.c,members:g.members.filter(function(m){return ok[m]})}}).filter(function(g){return g.members.length});
   var gi={};gs.forEach(function(g){gi[g.id]=1});
-  return{v:1,gap:S.gap,size:S.size,prompt:S.prompt,strict:!!S.strict,checks:S.checks.map(function(c){return{text:c.text,must:!!c.must}}),groups:gs,links:S.links.filter(function(l){return gi[l.from]&&gi[l.to]}),gseq:S.gseq,seq:S.seq,
+  return{v:1,gap:S.gap,size:S.size,prompt:S.prompt,strict:!!S.strict,checks:S.checks.map(function(c){return{text:c.text,must:!!c.must,q:c.q||''}}),groups:gs,links:S.links.filter(function(l){return gi[l.from]&&gi[l.to]}),gseq:S.gseq,seq:S.seq,
     nodes:S.nodes.filter(keep).map(snap)};
 }
 function saveSoon(){if(!store.ready)return;clearTimeout(store.timer);store.timer=setTimeout(flush,800)}
@@ -946,7 +950,7 @@ function applySnap(m,mode){var loaded=[],base=0,old={};S.nodes.forEach(function(
       });
       if(typeof m.gap==='number')S.gap=m.gap;if(typeof m.size==='number')S.size=m.size;
       if(typeof m.prompt==='string')S.prompt=m.prompt;S.strict=!!m.strict;
-      if(Array.isArray(m.checks))S.checks=m.checks.map(function(c){return{text:String(c.text||''),must:!!c.must}});
+      if(Array.isArray(m.checks))S.checks=m.checks.map(function(c){return{text:String(c.text||''),must:!!c.must,q:String(c.q||'').slice(0,400)}});
       var ids={};loaded.forEach(function(n){ids[n.id]=1});
       S.groups=(Array.isArray(m.groups)?m.groups:[]).map(function(g){return{id:String(g.id),name:String(g.name||'묶음'),c:(Number(g.c)||0)%GC.length,members:(Array.isArray(g.members)?g.members:[]).filter(function(i){return ids[i]})}}).filter(function(g){return g.members.length});
       var gi={};S.groups.forEach(function(g){gi[g.id]=1});
@@ -1111,6 +1115,7 @@ function openSettings(){
       box.appendChild(field('판정용 글 모델 (선택) — 본 것과 조건을 비교하는 단계에 씁니다. qwen2.5:14b처럼 글을 잘 읽는 모델을 고르면 판정이 나아집니다',tm));
       box.appendChild(h('div',{cls:'g2'},[field('Claude 모델 이름',am),field('Claude API 키',ak)]));
       box.appendChild(h('div',{cls:'cap',style:'line-height:1.6',text:'API 키는 이 PC의 data/settings.json에만 저장되고, 검수할 때 Anthropic 서버로만 보내집니다. Claude API를 고르면 검수할 이미지가 Anthropic 서버로 전송됩니다.'}));
+      if(!window.JM_WEB){var ub=h('button',{cls:'btn',style:'align-self:flex-start',text:'최신 버전 받기',onclick:function(){ub.disabled=true;ub.textContent='받는 중…';postJ('/api/update',{}).then(function(r){toast(r.restart?'최신 버전을 받았습니다. 프로그램이 다시 켜지는 중이니 잠시 뒤 새로고침됩니다.':'최신 버전을 받았습니다. 화면을 새로고침합니다.');setTimeout(function(){location.reload()},r.restart?3500:800)},function(e){ub.disabled=false;ub.textContent='최신 버전 받기';toast(e.message,true)})}});box.appendChild(h('h4',{text:'프로그램'}));box.appendChild(ub)}
       box.appendChild(h('div',{cls:'act'},[h('button',{cls:'btn',text:'닫기',onclick:closeModal}),h('button',{cls:'btn pri',text:'저장',onclick:function(){
         postJ('/api/settings',{comfy_url:cu.value,checkpoint:ck.value,upscaler:up.value,steps:sp.value||28,cfg:cf.value||6.5,sampler:sa.value,scheduler:sc.value,negative:ng.value,vision_provider:pv.value,ollama_url:ou.value,ollama_model:om.value,text_model:tm.value,anthropic_model:am.value,anthropic_key:ak.value})
           .then(function(hh){applyHealth(hh);closeModal();toast('설정을 저장했습니다.')},function(e){toast('설정을 저장하지 못했습니다: '+e.message,true)});
@@ -1277,7 +1282,7 @@ function dragOn(el,start,move,end){el.addEventListener('pointerdown',function(e)
 function refList(){return S.nodes.filter(function(n){return n.ref&&n.kind!=='txt'})}
 function recheckNew(src,nn){
   if(!src.res||S.running)return;if(!aiReady()){toast('수정본이 만들어졌습니다. 검수 AI가 연결되어 있으면 같은 항목으로 자동으로 다시 검수합니다.');return}
-  S.checks=src.res.map(function(r){return{text:r.text,must:r.must}});S.nodes.forEach(function(n){n.sel=false});nn.sel=true;toast('수정본을 같은 항목으로 다시 검수합니다.');runCheck();
+  var oldQ={};S.checks.forEach(function(c){if(c.q)oldQ[c.text]=c.q});S.checks=src.res.map(function(r){return{text:r.text,must:r.must,q:oldQ[r.text]||''}});S.nodes.forEach(function(n){n.sel=false});nn.sel=true;toast('수정본을 같은 항목으로 다시 검수합니다.');runCheck();
 }
 function demoCheck(){
   var tg=sel().filter(function(n){return !n.ref&&n.kind!=='txt'}),cs=S.checks.filter(function(c){return c.text.trim()});

@@ -575,6 +575,28 @@ class H(BaseHTTPRequestHandler):
                 if os.path.exists(src):
                     os.replace(src, os.path.join(TRASH, 'project_%s_%d.json' % (data.get('id'), int(time.time()))))
                 return self.send(200, {'ok': True})
+            if path == '/api/update':
+                # 저장소(git)로 받은 경우에만: 최신 파일을 내려받고, 서버 파일이 바뀌었으면 스스로 다시 켠다. 명령은 고정이고 바깥 입력을 쓰지 않는다.
+                import subprocess
+                repo = os.path.dirname(ROOT)
+                if not os.path.isdir(os.path.join(repo, '.git')):
+                    return self.send(400, {'error': '이 폴더는 저장소로 받은 것이 아니라 자동으로 최신 버전을 받을 수 없습니다.'})
+                me = os.path.abspath(__file__)
+                before = os.path.getmtime(me)
+                try:
+                    r = subprocess.run(['git', '-C', repo, 'pull', '--ff-only'], capture_output=True, text=True, timeout=90)
+                except Exception as e:
+                    return self.send(500, {'error': '최신 버전을 받지 못했습니다: %s' % e})
+                out = (r.stdout + r.stderr).strip()[-600:]
+                if r.returncode != 0:
+                    return self.send(500, {'error': '최신 버전을 받지 못했습니다: ' + out})
+                restart = os.path.getmtime(me) != before
+                if restart:
+                    def again():
+                        os.environ['JM_NO_BROWSER'] = '1'
+                        os.execv(sys.executable, [sys.executable, me] + sys.argv[1:])
+                    threading.Timer(0.8, again).start()
+                return self.send(200, {'ok': True, 'restart': restart, 'out': out})
             if path == '/api/quit':
                 threading.Timer(0.3, lambda: os._exit(0)).start()
                 return self.send(200, {'ok': True})
