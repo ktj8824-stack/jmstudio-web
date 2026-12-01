@@ -42,6 +42,7 @@ class C(BaseHTTPRequestHandler):
             JOBS[pid]={'wf':wf,'polls':0,'n':n}; LOG.append(sorted(v['class_type'] for v in wf.values())); return self.j({'prompt_id':pid})
         if p=='/api/chat':
             d=json.loads(raw); m=d['messages'][0]; q=m['content']; imgs=len(m.get('images',[]))
+            if m.get('role')!='system' and ('열린 질문' in q or '질문에 하나씩' in q or '관찰 기록' in q or '발견된 문제' in q): return self.j({'error':'모의 AI는 2단계 검수를 모른다 (예전 방식으로 돌아가는지 시험)'},500)
             if m.get('role')=='system':
                 u=d['messages'][-1]['content']; LOG.append('chat:'+u[:60].replace('\n',' '))
                 if '콘티' in u.split('[사용자 말]')[-1]: c={'say':'콘티 2장면을 만들었습니다.','actions':[{'type':'scenes','scenes':[{'title':'등장','desc':'테이블 위 텀블러','prompt':'green tumbler on marble table'},{'title':'손','desc':'손에 든 텀블러','prompt':'hand holding green tumbler'}]},{'type':'gen','prompt':'green tumbler on marble table','count':2,'size':'832x1216','auto':False}]}

@@ -659,7 +659,7 @@ function removeSel(){var gone=sel().filter(function(n){return n.asset}).map(func
 /* ---------- AI 검수 ---------- */
 function b64(blob){return new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(String(fr.result).split(',')[1])};fr.onerror=rej;fr.readAsDataURL(blob)})}
 var localSample={json:function(q,opts){opts=opts||{};return Promise.all((opts.images||[]).map(b64)).then(function(imgs){
-  return fetch('/api/vision',{method:'POST',signal:opts.signal,headers:{'X-JM':'1','Content-Type':'application/json'},body:JSON.stringify({prompt:q,images:imgs})})
+  return fetch('/api/vision',{method:'POST',signal:opts.signal,headers:{'X-JM':'1','Content-Type':'application/json'},body:JSON.stringify({prompt:q,images:imgs,role:opts.text?'text':undefined})})
 }).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'오류');return j.text})})}};
 function getSample(){return Promise.resolve(localSample)}
 function pickArr(v){if(Array.isArray(v))return v;if(v&&typeof v==='object'){if(Array.isArray(v.items))return v.items;for(var k in v)if(Array.isArray(v[k]))return v[k]}return null}
@@ -714,7 +714,42 @@ function toRes(checks,arr,geom){var items=arr.filter(function(a){return a&&typeo
 function mergeRes(a,b){return a.map(function(r,k){return r.unk&&b[k]&&!b[k].unk?b[k]:r})}
 function isFatal(e){if(!e)return false;if(e.name==='AbortError'||e.code==='not_granted')return true;var m=String(e.message||'');return /설정|연결하지 못했습니다|API 키|모델을 골라/.test(m)}
 function delay(ms){return new Promise(function(r){setTimeout(r,ms)})}
+/* 2단계 검수: 조건을 들이밀면 "네"라고 하는 버릇을 피하려고, 먼저 답을 모르는 질문으로 본 것을 받고(관찰), 그 기록만 보고 글로 판정한다.
+   진짜 AI(qwen2.5vl:7b) 첫 검증에서 한 번에 묻는 방식은 14개 판정이 전부 합격으로 나왔다. 기준 사진이 있을 때와 2단계가 실패했을 때는 예전 방식(judgeOld)으로 돌아간다. */
+var QC={};
+var Q0='아래는 이미지가 지켜야 할 조건 목록이다. 조건마다, 이미지를 직접 보는 사람에게 물어볼 "열린 질문"으로 바꿔라. 규칙: (1) 질문에 조건의 정답이 되는 낱말(예: 오른손, 초록색, 전신, 주방, 자연광)을 절대 넣지 않는다. (2) 보기를 주지 않는다. (3) "예/아니오"로 답할 수 없는, 본 것을 서술하게 하는 질문으로 쓴다. (4) 물건 이름도 단정하지 말고 "손에 든 물건"처럼 쓴다. 예: "오른손에 초록 텀블러를 들고 있다" → "인물이 손에 든 물건은 무엇이고 몇 개이며 무슨 색인가? 인물 자신의 어느 쪽 손에 들고 있는가?". "전신 사진이다" → "인물의 몸이 머리부터 어디까지 화면에 보이는가? 발이 화면 안에 있는가?". 한국어. 조건과 같은 번호를 쓴다. JSON만 출력: {"questions":[{"n":1,"q":"..."}]}\n\n조건 목록:\n';
+var Q1='첨부한 이미지를 보고 아래 질문에 하나씩 답하라. 이미지는 1000×1000 정사각형 가운데에 놓여 있고 남는 회색 여백은 이미지가 아니다. 이미지에서 실제로 보이는 것만 구체적으로 서술한다. 추측하지 말고, 보이지 않으면 "보이지 않음"이라고 쓴다. 왼쪽·오른쪽은 인물 자신의 기준으로 쓰고, 화면에서 어느 쪽인지도 함께 적는다(인물이 정면을 보면 화면 왼쪽이 인물의 오른쪽). 물건은 개수, 종류, 재질, 색을 적는다. 몸이 보이는 범위는 "머리부터 ○○까지"로 쓰고 발이 화면 안에 있는지 적는다. 한국어. 질문과 같은 번호를 쓴다. JSON만 출력: {"answers":[{"n":1,"a":"..."}]}\n\n질문:\n';
+function byNo(arr,k){for(var i=0;i<arr.length;i++){if(arr[i]&&Number(arr[i].n)===k+1)return arr[i]}return arr[k]&&arr[k].n==null?arr[k]:null}
+function obsQuestions(sample,checks,signal){
+  var lines=checks.map(function(c,k){return (k+1)+'. '+c.text}).join('\n'),c=QC[lines];if(c&&c.qs)return Promise.resolve(c.qs);
+  if(c&&c.fail&&Date.now()-c.fail<120000)return Promise.reject(new Error('2단계 질문을 만들지 못했습니다'));
+  return sample.json(Q0+lines,{text:true,signal:signal}).then(function(v){var o=parseJson(v),arr=o&&(Array.isArray(o.questions)?o.questions:pickArr(o));if(!Array.isArray(arr))throw new Error('질문 형식 오류');
+    var qs=checks.map(function(_,k){var a=byNo(arr,k);return a?String(a.q||a.question||a['질문']||'').trim():''});if(qs.some(function(x){return !x}))throw new Error('질문 개수가 맞지 않습니다');QC[lines]={qs:qs};return qs})
+    .catch(function(e){if(!isFatal(e))QC[lines]={fail:Date.now()};throw e});
+}
+function locateFails(sample,sv,res,signal){
+  var bad=[];res.forEach(function(r,k){if(!r.pass&&!r.unk)bad.push({r:r,k:k})});if(!bad.length)return Promise.resolve(res);
+  var q='첨부한 이미지는 1000×1000 정사각형 가운데에 놓여 있고 남는 곳은 회색이다. 아래는 이 이미지에서 발견된 문제들이다. 문제마다, 고쳐야 할 부분을 감싸는 네모를 box에 [왼쪽,위,오른쪽,아래] 픽셀 좌표로 적는다. 이미지 전체에 해당하거나(구도, 전신 여부, 조명, 분위기 등) 위치를 짚을 수 없으면 box는 null이다. fix에는 그 부분을 고치기 위해 이미지 생성 모델에 줄 짧은 영어 지시문을 쓴다. 문제와 같은 번호를 쓴다. JSON만 출력: {"items":[{"n":1,"box":[120,300,380,560],"fix":"..."}]}\n\n발견된 문제:\n'+bad.map(function(x){return (x.k+1)+'. 조건 "'+x.r.text+'" — '+x.r.why}).join('\n');
+  return sample.json(q,{images:[sv.blob],signal:signal,cache:false}).then(function(v){var arr=pickArr(parseJson(v));if(Array.isArray(arr))bad.forEach(function(x){var a=null;for(var i=0;i<arr.length;i++){if(arr[i]&&Number(arr[i].n)===x.k+1){a=arr[i];break}}if(a){x.r.box=normBox(parseBox(a.box),sv.geom);if(a.fix)x.r.fix=String(a.fix)}});return res},function(e){if(isFatal(e))throw e;return res});
+}
+function twoStep(sample,sv,checks,signal){
+  var lines=checks.map(function(c,k){return (k+1)+'. '+c.text}).join('\n');
+  return obsQuestions(sample,checks,signal).then(function(qs){var ql=qs.map(function(q,k){return (k+1)+'. '+q}).join('\n');
+    return sample.json(Q1+ql,{images:[sv.blob],signal:signal,cache:false}).then(function(v){var o=parseJson(v),arr=o&&(Array.isArray(o.answers)?o.answers:pickArr(o));if(!Array.isArray(arr))throw new Error('관찰 답 형식 오류');
+      var obs=checks.map(function(_,k){var a=byNo(arr,k);return a?String(a.a||a.answer||a['답']||'').trim():''});if(obs.filter(Boolean).length<Math.ceil(checks.length/2))throw new Error('관찰 답이 비었습니다');
+      var q2='아래는 이미지가 지켜야 할 조건과, 그 이미지를 직접 본 사람이 질문에 답한 관찰 기록이다(같은 번호끼리 짝이다). 조건마다 관찰 기록과 비교해 합격(true)/불합격(false)을 판정하라. 관찰 기록이 조건과 어긋나면 불합격, 관찰 기록으로 조건을 확인할 수 없으면 불합격이다. 뜻이 같은 표현(예: 녹색=초록색, 주방=부엌)은 같은 것으로 본다. 조건에 없는 것까지 요구하지 않는다. reason은 한국어 한 문장으로 관찰 내용을 근거로 쓰고, 불합격이면 어떻게 고쳐야 하는지까지 쓴다. 항목은 모두 '+checks.length+'개이고 하나도 빠뜨리지 않는다. pass는 반드시 true 또는 false. JSON만 출력: {"items":[{"n":1,"pass":true,"reason":"..."}]}\n\n조건:\n'+lines+'\n\n질문:\n'+ql+'\n\n관찰 기록:\n'+obs.map(function(a,k){return (k+1)+'. '+(a||'답 없음')}).join('\n');
+      return sample.json(q2,{text:true,signal:signal,cache:false}).then(function(v2){var arr2=pickArr(parseJson(v2));if(!Array.isArray(arr2))throw new Error('판정 형식 오류');
+        var res=toRes(checks,arr2,sv.geom);res.forEach(function(r,k){r.box=null;r.why=r.reason;if(!r.unk&&obs[k])r.reason=r.reason+' (AI가 본 것: '+obs[k]+')'});return res})})})
+    .then(function(res){return locateFails(sample,sv,res,signal)}).then(function(res){res.forEach(function(r){delete r.why});return res});
+}
 function judgeImage(sample,n,checks,refBlobs,promptText,signal){
+  if(refBlobs.length||S.twoStep===false)return judgeOld(sample,n,checks,refBlobs,promptText,signal);
+  return getBlob(n).then(squareView).then(function(sv){return twoStep(sample,sv,checks,signal).then(function(res){
+      if(!S.strict||!res.every(function(r){return r.pass}))return res;
+      return twoStep(sample,sv,checks,signal).then(function(r2){return res.map(function(r,k){var b=r2[k];if(b&&!b.unk&&!b.pass){b.reason='[꼼꼼 검수 2차에서 불합격] '+b.reason;return b}return r})},function(e){if(isFatal(e))throw e;return res})})})
+    .catch(function(e){if(isFatal(e))throw e;return judgeOld(sample,n,checks,refBlobs,promptText,signal)});
+}
+function judgeOld(sample,n,checks,refBlobs,promptText,signal){
   var lines=checks.map(function(c,k){return (k+1)+'. '+c.text}).join('\n'),q=judgeQ(refBlobs.length,promptText,lines);
   return getBlob(n).then(squareView).then(function(sv){var tries=0,best=null;
     function once(){tries++;return sample.json(q,{images:refBlobs.concat([sv.blob]),signal:signal,cache:false}).then(function(v){var arr=pickArr(parseJson(v));if(!Array.isArray(arr))throw new Error('AI 답을 알아듣지 못했습니다 (형식 오류)');return toRes(checks,arr,sv.geom)})}
@@ -1061,7 +1096,7 @@ function openSettings(){
       var cu=inp('text',st.comfy_url),ck=selEl(H.comfy.checkpoints,st.checkpoint,'자동 (목록의 첫 모델)'),up=selEl(H.comfy.upscalers,st.upscaler,'자동 (없으면 단순 2배 확대)');
       var sp=inp('number',st.steps,{min:'1',max:'100'}),cf=inp('number',st.cfg,{min:'0',max:'30',step:'0.5'}),sa=inp('text',st.sampler),sc=inp('text',st.scheduler),ng=inp('text',st.negative);
       var pv=h('select');[['ollama','내 PC의 Ollama (무료)'],['anthropic','Claude API (유료, 키 필요)']].forEach(function(o){pv.appendChild(h('option',{value:o[0],text:o[1]}))});pv.value=st.vision_provider||'ollama';
-      var ou=inp('text',st.ollama_url),om=selEl(H.ollama.models,st.ollama_model,'고르기'),am=inp('text',st.anthropic_model),ak=inp('password','',{placeholder:st.has_key?'저장된 키가 있습니다 (바꿀 때만 입력)':'키를 붙여 넣으세요',autocomplete:'off'});
+      var ou=inp('text',st.ollama_url),om=selEl(H.ollama.models,st.ollama_model,'고르기'),tm=selEl(H.ollama.models,st.text_model,'검수 모델과 같게'),am=inp('text',st.anthropic_model),ak=inp('password','',{placeholder:st.has_key?'저장된 키가 있습니다 (바꿀 때만 입력)':'키를 붙여 넣으세요',autocomplete:'off'});
       box.appendChild(h('h3',{text:'설정'}));
       box.appendChild(h('h4',{text:'이미지 만들기 · 수정 (ComfyUI) — '+(H.comfy.ok?'연결됨':'연결 안 됨')}));
       box.appendChild(field('ComfyUI 주소',cu));
@@ -1074,10 +1109,11 @@ function openSettings(){
       box.appendChild(field('어디서 채점할지',pv));
       box.appendChild(h('div',{cls:'g2'},[field('Ollama 주소 — '+(H.ollama.ok?'연결됨':'연결 안 됨'),ou),field('Ollama 모델 (이미지를 볼 수 있는 모델)',om)]));
       box.appendChild(h('div',{cls:'cap',style:'line-height:1.6',text:'Ollama 모델은 llava, llama3.2-vision, qwen2.5vl, gemma3처럼 이미지를 볼 수 있는 것이어야 합니다. 글만 읽는 모델을 고르면 채점이 엉뚱하게 나옵니다.'}));
+      box.appendChild(field('판정용 글 모델 (선택) — 본 것과 조건을 비교하는 단계에 씁니다. qwen2.5:14b처럼 글을 잘 읽는 모델을 고르면 판정이 나아집니다',tm));
       box.appendChild(h('div',{cls:'g2'},[field('Claude 모델 이름',am),field('Claude API 키',ak)]));
       box.appendChild(h('div',{cls:'cap',style:'line-height:1.6',text:'API 키는 이 PC의 data/settings.json에만 저장되고, 검수할 때 Anthropic 서버로만 보내집니다. Claude API를 고르면 검수할 이미지가 Anthropic 서버로 전송됩니다.'}));
       box.appendChild(h('div',{cls:'act'},[h('button',{cls:'btn',text:'닫기',onclick:closeModal}),h('button',{cls:'btn pri',text:'저장',onclick:function(){
-        postJ('/api/settings',{comfy_url:cu.value,checkpoint:ck.value,upscaler:up.value,steps:sp.value||28,cfg:cf.value||6.5,sampler:sa.value,scheduler:sc.value,negative:ng.value,vision_provider:pv.value,ollama_url:ou.value,ollama_model:om.value,anthropic_model:am.value,anthropic_key:ak.value})
+        postJ('/api/settings',{comfy_url:cu.value,checkpoint:ck.value,upscaler:up.value,steps:sp.value||28,cfg:cf.value||6.5,sampler:sa.value,scheduler:sc.value,negative:ng.value,vision_provider:pv.value,ollama_url:ou.value,ollama_model:om.value,text_model:tm.value,anthropic_model:am.value,anthropic_key:ak.value})
           .then(function(hh){applyHealth(hh);closeModal();toast('설정을 저장했습니다.')},function(e){toast('설정을 저장하지 못했습니다: '+e.message,true)});
       }})]));
     });

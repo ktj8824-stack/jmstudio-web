@@ -19,7 +19,7 @@ for d in (DATA, IMG, TRASH, WF, PROJ):
 
 DEFAULTS = {
     'comfy_url': 'http://127.0.0.1:8188', 'ollama_url': 'http://127.0.0.1:11434',
-    'vision_provider': 'ollama', 'ollama_model': '', 'anthropic_model': 'claude-sonnet-5-5', 'anthropic_key': '',
+    'vision_provider': 'ollama', 'ollama_model': '', 'text_model': '', 'anthropic_model': 'claude-sonnet-5-5', 'anthropic_key': '',
     'checkpoint': '', 'upscaler': '', 'steps': 28, 'cfg': 6.5, 'sampler': 'dpmpp_2m', 'scheduler': 'karras',
     'negative': 'low quality, blurry, deformed, extra fingers, watermark, text',
 }
@@ -363,7 +363,7 @@ def run_job(jid, p):
 
 
 # ---------------- 검수 AI ----------------
-def vision(prompt, images):
+def vision(prompt, images, role=None):
     s = settings()
     if s['vision_provider'] == 'anthropic':
         if not s['anthropic_key']:
@@ -377,6 +377,8 @@ def vision(prompt, images):
             raise RuntimeError('검수 AI(API)가 거절했습니다 (%d): %s' % (e.code, e.read().decode('utf-8', 'replace')[:300]))
         return ''.join(b.get('text', '') for b in r.get('content', []) if b.get('type') == 'text')
     model = s['ollama_model']
+    if role == 'text' and not images and s.get('text_model'):
+        model = s['text_model']  # 글만 읽고 판단하는 단계는 글 모델로 (2단계 검수)
     if not model:
         raise RuntimeError('설정에서 검수에 쓸 모델을 골라 주세요.')
     msg = {'role': 'user', 'content': prompt}
@@ -618,7 +620,7 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {'text': chat(str(data.get('system', ''))[:20000], data.get('messages') if isinstance(data.get('messages'), list) else [])})
             if path == '/api/vision':
                 imgs = [b for b in data.get('images', []) if isinstance(b, str)][:6]
-                return self.send(200, {'text': vision(str(data.get('prompt', '')), imgs)})
+                return self.send(200, {'text': vision(str(data.get('prompt', '')), imgs, data.get('role'))})
             if path == '/api/job':
                 jid = uuid.uuid4().hex[:12]
                 JOBS[jid] = {'status': 'run', 'msg': '시작하는 중…', 'files': []}
