@@ -633,6 +633,7 @@ function buildPanel(){
   panel.appendChild(h('button',{cls:'btn ghost',text:'+ 항목 추가',style:'align-self:flex-start',onclick:function(){S.checks.push({text:'',must:false});drawChecks()}}));
   panel.appendChild(h('div',{cls:'row',style:'justify-content:space-between;flex-wrap:wrap'},[h('div',{cls:'cap',id:'pst'}),h('button',{cls:'btn pri',id:'run',text:'검수 실행',onclick:runCheck})]));
   (function(){var cb=h('input',{type:'checkbox',id:'strict'});cb.checked=!!S.strict;cb.addEventListener('change',function(){S.strict=cb.checked;saveSoon()});
+    panel.appendChild(h('div',{cls:'cap',style:'line-height:1.5',text:'※ "AI 오류가 없다(원래 없던 물건·떠 있는 조각·경계 자국)" 항목이 늘 함께 검사됩니다. 부분 수정한 이미지는 "고친 자리 확인" 항목도 붙습니다.'}));
     panel.appendChild(h('label',{cls:'cap',style:'display:flex;gap:6px;align-items:center;line-height:1.5;cursor:pointer'},[cb,h('span',{text:'꼼꼼 검수: 모두 합격한 이미지는 한 번 더 봐서, 두 번 다 합격이어야 합격 (가짜 합격을 줄이는 대신 시간이 더 걸림 · 자동 반복에도 적용)'})]))})();
   if(window.JM_WEB)panel.appendChild(h('button',{cls:'btn',id:'demoRun',style:'align-self:flex-start',text:'예시 판정 넣어 보기 (가짜 결과)',onclick:demoCheck}));
   panel.appendChild(h('div',{id:'msg'}));
@@ -713,6 +714,9 @@ function toRes(checks,arr,geom){var items=arr.filter(function(a){return a&&typeo
     var p=a?itemPass(a):null;if(p===null)return{text:c.text,must:c.must,pass:false,unk:true,reason:'판정 못 함 — AI가 이 항목에 답하지 않았거나 알아들을 수 없게 답했습니다. 다시 검수해 주세요.',fix:'',edited:false,box:null};
     return{text:c.text,must:c.must,pass:p,unk:false,reason:String(a.reason||a['이유']||(p?'합격':'불합격')),fix:p?'':String(a.fix||''),edited:false,box:p?null:normBox(parseBox(a.box),geom)}})}
 function mergeRes(a,b){return a.map(function(r,k){return r.unk&&b[k]&&!b[k].unk?b[k]:r})}
+var BASE_CHECK={text:'AI 오류가 없다: 원래 없어야 할 물건, 떠 있거나 몸·옷에 박힌 조각, 잘린 물체, 경계 자국이 보이지 않는다',must:true,auto:'base'};
+function areaCheck(t){return{text:'고친 자리('+t+')가 주변과 자연스럽게 이어지고, 원래 없던 물건·조각·경계 자국이 새로 생기지 않았다',must:true,auto:'area'}}
+function withAuto(checks,extra){var out=checks.filter(function(c){return !c.auto&&!/^AI 오류가 없다|^고친 자리\(/.test(c.text)});if(!S.noBase)out.push(BASE_CHECK);return out.concat(extra||[])}
 function isFatal(e){if(!e)return false;if(e.name==='AbortError'||e.code==='not_granted')return true;var m=String(e.message||'');return /설정|연결하지 못했습니다|API 키|모델을 골라/.test(m)}
 function delay(ms){return new Promise(function(r){setTimeout(r,ms)})}
 /* 2단계 검수: 조건을 들이밀면 "네"라고 하는 버릇을 피하려고, 먼저 답을 모르는 질문으로 본 것을 받고(관찰), 그 기록만 보고 글로 판정한다.
@@ -746,9 +750,11 @@ function twoStep(sample,sv,checks,signal){
         var res=toRes(checks,arr2,sv.geom);res.forEach(function(r,k){var a=byNo(arr2.filter(function(x){return x&&typeof x==='object'}),k);r.whole=!r.pass&&!!a&&(a.whole===true||a.whole==='true');if(/[가-힣]/.test(r.fix||''))r.fix='';r.box=null;r.why=r.reason;if(!r.unk&&obs[k])r.reason=r.reason+' (AI가 본 것: '+obs[k]+')'});return res})})})
     .then(function(res){return locateFails(sample,sv,res,signal)}).then(function(res){res.forEach(function(r){delete r.why;if(r.whole&&!r.unk)r.reason=r.reason+' · 이미지 전체의 문제라 위치 표시가 없습니다. 부분 수정보다 새로 만드는 편이 낫습니다.';delete r.whole});return res});
 }
-function judgeImage(sample,n,checks,refBlobs,promptText,signal){
+function tagAuto(checks,res){res.forEach(function(r,k){if(checks[k]&&checks[k].auto)r.auto=checks[k].auto});return res}
+function judgeImage(sample,n,checks,refBlobs,promptText,signal,extra){
+  checks=withAuto(checks,extra);
   if(refBlobs.length||S.twoStep===false)return judgeOld(sample,n,checks,refBlobs,promptText,signal);
-  return getBlob(n).then(squareView).then(function(sv){return twoStep(sample,sv,checks,signal).then(function(res){
+  return getBlob(n).then(squareView).then(function(sv){return twoStep(sample,sv,checks,signal).then(function(res){tagAuto(checks,res);
       if(!S.strict||!res.every(function(r){return r.pass}))return res;
       return twoStep(sample,sv,checks,signal).then(function(r2){return res.map(function(r,k){var b=r2[k];if(b&&!b.unk&&!b.pass){b.reason='[꼼꼼 검수 2차에서 불합격] '+b.reason;return b}return r})},function(e){if(isFatal(e))throw e;return res})})})
     .catch(function(e){if(isFatal(e))throw e;return judgeOld(sample,n,checks,refBlobs,promptText,signal)});
@@ -758,7 +764,7 @@ function judgeOld(sample,n,checks,refBlobs,promptText,signal){
   return getBlob(n).then(squareView).then(function(sv){var tries=0,best=null;
     function once(){tries++;return sample.json(q,{images:refBlobs.concat([sv.blob]),signal:signal,cache:false}).then(function(v){var arr=pickArr(parseJson(v));if(!Array.isArray(arr))throw new Error('AI 답을 알아듣지 못했습니다 (형식 오류)');return toRes(checks,arr,sv.geom)})}
     function ask(){return once().then(function(res){best=best?mergeRes(best,res):res;if(best.some(function(r){return r.unk})&&tries<3)return ask();return best},function(e){if(isFatal(e))throw e;if(tries<3)return delay(600*tries).then(ask);if(best)return best;throw e})}
-    return ask().then(function(res){if(!S.strict||!res.every(function(r){return r.pass}))return res;
+    return ask().then(function(res){tagAuto(checks,res);if(!S.strict||!res.every(function(r){return r.pass}))return res;
       return once().then(function(r2){return res.map(function(r,k){var b=r2[k];if(b&&!b.unk&&!b.pass){b.reason='[꼼꼼 검수 2차에서 불합격] '+b.reason;return b}return r})},function(e){if(isFatal(e))throw e;return res})})})}
 function runCheck(){
   if(S.running){if(S.abort)S.abort.abort();S.running=false;S.progress='중지함';updatePanelStatus();return}
@@ -775,9 +781,9 @@ function runCheck(){
     return Promise.all(refs.map(function(r){return getBlob(r).then(shrink)})).then(function(refBlobs){
       var i=0,failed=[];
       function next(){
-        if(!S.running||i>=tg.length){S.running=false;if(i>=tg.length){S.progress=failed.length?('완료 · '+(tg.length-failed.length)+'장 검수, '+failed.length+'장 실패'):'완료';if(failed.length){S.msg=failed.length+'장은 AI가 세 번 물어도 제대로 답하지 않아 검수하지 못했습니다('+failed[0].checkErr+'). 그 이미지만 골라 두었으니 "검수 실행"을 다시 눌러 주세요.';S.nodes.forEach(function(x){x.sel=failed.indexOf(x)>=0})}S.panelOpen=false;if(panel.parentNode===$('mbox')&&!failed.length){closeModal();toast('검수가 끝났습니다.')}}render();return}
+        if(!S.running||i>=tg.length){S.running=false;var ac=S.afterCheck;S.afterCheck=null;if(ac&&i>=tg.length)setTimeout(ac,50);if(i>=tg.length){S.progress=failed.length?('완료 · '+(tg.length-failed.length)+'장 검수, '+failed.length+'장 실패'):'완료';if(failed.length){S.msg=failed.length+'장은 AI가 세 번 물어도 제대로 답하지 않아 검수하지 못했습니다('+failed[0].checkErr+'). 그 이미지만 골라 두었으니 "검수 실행"을 다시 눌러 주세요.';S.nodes.forEach(function(x){x.sel=failed.indexOf(x)>=0})}S.panelOpen=false;if(panel.parentNode===$('mbox')&&!failed.length){closeModal();toast('검수가 끝났습니다.')}}render();return}
         var n=tg[i];S.abort=new AbortController();
-        return judgeImage(sample,n,checks,refBlobs,promptText,S.abort.signal).then(function(res){n.res=res;n.checkErr=null},function(e){if(isFatal(e))throw e;n.checkErr=errText(e);failed.push(n)}).then(function(){
+        return judgeImage(sample,n,checks,refBlobs,promptText,S.abort.signal,n.area?[areaCheck(n.area)]:null).then(function(res){n.res=res;n.checkErr=null},function(e){if(isFatal(e))throw e;n.checkErr=errText(e);failed.push(n)}).then(function(){
           i++;S.progress=i+'/'+tg.length;render();return next();
         });
       }
@@ -872,7 +878,7 @@ var store={pid:null,pname:'',ready:false,last:null,timer:null,busy:false,dirty:f
 window.__store=store;
 function setSave(t,warn){var e=$('save');if(e){e.textContent=t;e.style.color=warn?'#FFD38A':'#B8B5AC'}}
 function keep(n){return n.kind==='txt'||!!n.asset}
-function snap(n){return{id:n.id,ord:n.ord,kind:n.kind||'img',x:Math.round(n.x),y:Math.round(n.y),w:Math.round(n.w),h:Math.round(n.h),name:n.name||'',text:n.text||'',ref:!!n.ref,res:n.res||null,asset:n.asset||null,src:n.from||'',meas:n.meas||null}}
+function snap(n){return{id:n.id,ord:n.ord,kind:n.kind||'img',x:Math.round(n.x),y:Math.round(n.y),w:Math.round(n.w),h:Math.round(n.h),name:n.name||'',text:n.text||'',ref:!!n.ref,res:n.res||null,asset:n.asset||null,src:n.from||'',meas:n.meas||null,area:n.area||''}}
 function fullSnap(){
   var ok={};S.nodes.forEach(function(n){if(keep(n))ok[n.id]=1});
   var gs=S.groups.map(function(g){return{id:g.id,name:g.name,c:g.c,members:g.members.filter(function(m){return ok[m]})}}).filter(function(g){return g.members.length});
@@ -944,8 +950,8 @@ function applySnap(m,mode){var loaded=[],base=0,old={};S.nodes.forEach(function(
       m.nodes.forEach(function(v){
         var isT=v.kind==='txt';
         if(!isT&&!(typeof v.asset==='string'&&/^[A-Za-z0-9_-]+\.(png|jpg|webp|gif)$/.test(v.asset)))return;
-        var res=Array.isArray(v.res)?v.res.map(function(q){return{text:String(q.text||''),must:!!q.must,pass:q.pass===true,unk:!!q.unk,fix:String(q.fix||''),reason:String(q.reason||''),edited:!!q.edited,box:normBox(q.box)}}):null;
-        var n0={id:String(v.id),ord:Number(v.ord)||0,kind:isT?'txt':'img',x:Number(v.x)||0,y:Number(v.y)||0,w:Number(v.w)||180,h:Number(v.h)||180,name:String(v.name||''),text:String(v.text||''),ref:!!v.ref,res:res,asset:isT?null:v.asset,src:isT?null:IMG(v.asset),sel:false};n0.from=String(v.src||'').slice(0,40);n0.meas=normMeas(v.meas);
+        var res=Array.isArray(v.res)?v.res.map(function(q){return{text:String(q.text||''),must:!!q.must,pass:q.pass===true,unk:!!q.unk,auto:q.auto==='base'||q.auto==='area'?q.auto:undefined,fix:String(q.fix||''),reason:String(q.reason||''),edited:!!q.edited,box:normBox(q.box)}}):null;
+        var n0={id:String(v.id),ord:Number(v.ord)||0,kind:isT?'txt':'img',x:Number(v.x)||0,y:Number(v.y)||0,w:Number(v.w)||180,h:Number(v.h)||180,name:String(v.name||''),text:String(v.text||''),ref:!!v.ref,res:res,asset:isT?null:v.asset,src:isT?null:IMG(v.asset),sel:false};n0.from=String(v.src||'').slice(0,40);n0.meas=normMeas(v.meas);n0.area=String(v.area||'').slice(0,60);
         var n=old[n0.id];if(n&&mode==='sync'){if(n.kind==='txt'&&n.text!==n0.text&&els[n.id]){els[n.id].remove();delete els[n.id]}var sl=n.sel;Object.assign(n,n0);n.sel=sl}else n=n0;
         loaded.push(n);base=Math.max(base,n.ord);
       });
@@ -1067,7 +1073,7 @@ function openEdit(n,opt){
   cv.addEventListener('pointermove',function(e){if(!last)return;var p=pt(e);stroke(last,p);last=p});
   function up(){last=null}cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
   var fixes=(n.res||[]).filter(function(r){return !r.pass&&!r.unk}).map(function(r){return r.text+' ('+r.reason+')'}).join('\n');
-  var pr=h('textarea',{placeholder:'칠한 부분이 어떻게 되어야 하는지 적으세요. 예: 닫힌 텀블러 뚜껑, 초록색'});pr.value=opt.prompt||'';
+  var pr=h('textarea',{placeholder:'칠한 자리에 무엇이 보여야 하는지만 적으세요. 예: 맨살의 배, 레깅스 허리 밴드 (한국어로 적으면 AI가 영어로 바꿔 넣습니다)'});pr.value=opt.prompt||'';
   var br=inp('range',E.brush,{min:'8',max:'160','aria-label':'붓 크기'});br.addEventListener('input',function(){E.brush=+br.value});
   var dn=inp('range',75,{min:'30',max:'100','aria-label':'바꾸는 정도'}),dv=h('span',{cls:'cap',text:'75%'});dn.addEventListener('input',function(){dv.textContent=dn.value+'%'});
   var tPaint=h('button',{cls:'btn pri',text:'칠하기'}),tErase=h('button',{cls:'btn',text:'지우개'});
@@ -1078,7 +1084,8 @@ function openEdit(n,opt){
   side.appendChild(h('div',{cls:'row'},[tPaint,tErase,h('button',{cls:'btn',text:'전부 지우기',onclick:function(){cv.getContext('2d').clearRect(0,0,cv.width,cv.height);E.painted=false}})]));
   side.appendChild(field('붓 크기',br));
   if(fixes)side.appendChild(h('div',{cls:'cap',style:'line-height:1.6;white-space:pre-wrap;color:#FFD38A',text:'검수에서 틀린 항목:\n'+fixes}));
-  side.appendChild(field('칠한 부분에 들어갈 내용',pr));
+  side.appendChild(field('칠한 자리에 보여야 할 것 (그 자리 것만)',pr));
+  side.appendChild(h('div',{cls:'cap',style:'line-height:1.6',text:'주변까지 조금 넓게 칠하면 자연스럽게 이어집니다. 후보 2장을 만들고, 검수 기록이 있으면 다시 검수해서 더 나은 쪽을 골라 둡니다.'}));
   side.appendChild(h('label',{cls:'f'},[h('span',{text:'바꾸는 정도 (낮으면 원래 모양 유지, 높으면 새로 그림)'}),h('div',{cls:'row'},[dn,dv])]));
   if(!H.comfy.ok)side.appendChild(h('div',{cls:'cap',style:'color:#FFD38A;line-height:1.6',text:'ComfyUI에 연결되지 않았습니다.'}));
   side.appendChild(h('div',{cls:'act',style:'margin-top:auto'},[h('button',{cls:'btn',text:'닫기',onclick:closeEdit}),h('button',{cls:'btn pri',text:'수정 실행',onclick:function(){
@@ -1087,7 +1094,8 @@ function openEdit(n,opt){
     var tmp=document.createElement('canvas');tmp.width=cv.width;tmp.height=cv.height;var t=tmp.getContext('2d');t.drawImage(cv,0,0);t.globalCompositeOperation='source-in';t.fillStyle='#fff';t.fillRect(0,0,tmp.width,tmp.height);
     var out=document.createElement('canvas');out.width=cv.width;out.height=cv.height;var o=out.getContext('2d');o.fillStyle='#000';o.fillRect(0,0,out.width,out.height);o.drawImage(tmp,0,0);
     var mask=out.toDataURL('image/png').split(',')[1],src=E.node;closeEdit();toast('수정을 시작했습니다. 끝나면 캔버스 아래쪽에 새 이미지로 놓입니다. 원본은 그대로 남습니다.');
-    runJob({type:'edit',file:src.asset,mask:mask,prompt:pr.value.trim(),denoise:(+dn.value)/100}).then(function(files){var fresh=addFiles(files,[stem(src)+'_수정'],null,src.from);toast('수정본이 만들어졌습니다. 원본과 함께 골라 "나란히 비교"로 확인해 보세요.');if(opt.recheck&&fresh&&fresh[0])recheckNew(src,fresh[0])},function(e){toast('수정하지 못했습니다: '+e.message,true)});
+    editJob(src,mask,pr.value.trim(),(+dn.value)/100,2).then(function(r){var fresh=addFiles(r.files,r.files.map(function(_,i){return stem(src)+'_수정'+(r.files.length>1?(i+1):'')}),null,src.from);var at=areaText(r.rect);fresh.forEach(function(x){x.area=at});
+      toast('수정본 '+fresh.length+'장이 만들어졌습니다. 원본은 그대로 남습니다.');if(src.res&&fresh.length)recheckNew(src,fresh)},function(e){toast('수정하지 못했습니다: '+e.message,true)});
   }})]));
   E.open=true;$('edit').style.display='grid';document.body.dataset.modal='1';
 }
@@ -1232,18 +1240,33 @@ function allPass(n){return !!n.res&&n.res.length>0&&n.res.every(function(r){retu
 function boxMask(n,boxes){return new Promise(function(res,rej){var im=new Image();im.onload=function(){var c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;var x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.fillStyle='#fff';
   boxes.forEach(function(b){var px=b.w*.18+.01,py=b.h*.18+.01,x0=Math.max(0,b.x-px)*c.width,y0=Math.max(0,b.y-py)*c.height,x1=Math.min(1,b.x+b.w+px)*c.width,y1=Math.min(1,b.y+b.h+py)*c.height;x.beginPath();x.ellipse((x0+x1)/2,(y0+y1)/2,(x1-x0)/2*1.08,(y1-y0)/2*1.08,0,0,Math.PI*2);x.fill()});
   res(c.toDataURL('image/png').split(',')[1])};im.onerror=function(){rej(new Error('이미지를 불러오지 못했습니다'))};im.src=n.src})}
-function fixPrompt(fb,base){var f=fb.map(function(r){return r.fix}).filter(Boolean);return (f.length?f.join(', ')+', ':'')+(base||'')}
+function fixPrompt(fb){var f=fb.map(function(r){return r.fix}).filter(Boolean);return f.length?f.join(', '):'clean natural surface that matches the surrounding area'}
+/* 부분 수정: 칠한 곳 주변만 잘라 크게 다시 그리고, 한국어 지시는 영어로 바꾸고, 원래 없던 물건이 생기지 않게 */
+var EDIT_TAIL=', seamless, same lighting, color and texture as the surrounding area, photorealistic';
+var EDIT_NEG='floating object, cut-off object, object stuck in body or clothes, duplicate, seam, visible border, patch, deformed';
+function maskRect(b64){return new Promise(function(res){var im=new Image();im.onload=function(){var W=im.naturalWidth,H=im.naturalHeight,k=Math.min(1,512/Math.max(W,H)),w=Math.max(1,Math.round(W*k)),hh=Math.max(1,Math.round(H*k)),c=document.createElement('canvas');c.width=w;c.height=hh;var x=c.getContext('2d');x.drawImage(im,0,0,w,hh);
+  var d=x.getImageData(0,0,w,hh).data,x0=w,y0=hh,x1=-1,y1=-1;for(var yy=0;yy<hh;yy++)for(var xx=0;xx<w;xx++){if(d[(yy*w+xx)*4]>127){if(xx<x0)x0=xx;if(yy<y0)y0=yy;if(xx>x1)x1=xx;if(yy>y1)y1=yy}}
+  res(x1<0?null:{W:W,H:H,x0:x0/k,y0:y0/k,x1:(x1+1)/k,y1:(y1+1)/k})};im.onerror=function(){res(null)};im.src='data:image/png;base64,'+b64})}
+function cropFor(r){var bw=r.x1-r.x0,bh=r.y1-r.y0,pad=Math.max(48,Math.max(bw,bh)*0.6),side=Math.max(Math.max(bw,bh)+pad*2,Math.min(384,r.W,r.H)),w=Math.min(r.W,side),hh=Math.min(r.H,side),cx=(r.x0+r.x1)/2,cy=(r.y0+r.y1)/2;
+  var x=Math.round(Math.min(Math.max(0,cx-w/2),r.W-w)),y=Math.round(Math.min(Math.max(0,cy-hh/2),r.H-hh));w=Math.floor(w/8)*8;hh=Math.floor(hh/8)*8;if(w>=r.W*0.85&&hh>=r.H*0.85)return null;return{x:x,y:y,w:w,h:hh}}
+function areaText(r){if(!r)return '';function p(v,t){return Math.round(v/t*100)}return '가로 '+p(r.x0,r.W)+'~'+p(r.x1,r.W)+'%, 세로 '+p(r.y0,r.H)+'~'+p(r.y1,r.H)+'% 부근'}
+function hasHangul(t){return /[가-힣]/.test(t||'')}
+function toEnPrompt(t){if(!hasHangul(t)||!aiReady())return Promise.resolve({text:t,ko:hasHangul(t)});
+  return localSample.json('다음 한국어 지시를 이미지 부분 수정(inpainting)에 쓸 짧은 영어 프롬프트로 바꿔라. 칠한 자리에 무엇이 보여야 하는지만 쓰고, 지시에 없는 물건은 절대 넣지 않는다. JSON만 출력: {"prompt":"..."}\n\n지시: '+t,{}).then(function(v){var o=parseJson(v);var e=o&&o.prompt?String(o.prompt):'';return e&&!hasHangul(e)?{text:e,ko:false}:{text:t,ko:true}},function(){return{text:t,ko:true}})}
+function editJob(src,mask,prompt,denoise,count){return Promise.all([maskRect(mask),toEnPrompt(prompt)]).then(function(a){
+  if(a[1].ko)toast('지시문이 한국어라서 그림 엔진이 잘 못 알아들을 수 있습니다. 검수 AI가 연결되면 자동으로 영어로 바꿔 넣습니다.',true);
+  return runJob({type:'edit',file:src.asset,mask:mask,prompt:a[1].text+EDIT_TAIL,neg_extra:EDIT_NEG,denoise:denoise,crop:a[0]?cropFor(a[0]):null,count:count||1}).then(function(files){return{files:files,rect:a[0]}})})}
 function autoLoop(o){
   A.running=true;A.stop=false;var made=[],round=1,stamp=new Date(),tag=('0'+stamp.getHours()).slice(-2)+('0'+stamp.getMinutes()).slice(-2),gid=null,checks=null,refBlobs=[];
   function halt(){if(A.stop)throw new Error('__stop')}
   function say(t){autoMsg('자동 반복 '+round+'/'+o.max+'회 · '+t)}
   function put(files,names){var first=!gid,fresh=addFiles(files,names,first?'자동 '+tag:null,modelLabel());if(first)gid=S.groups[S.groups.length-1].id;else{var g=S.groups.filter(function(x){return x.id===gid})[0];if(g)fresh.forEach(function(n){g.members.push(n.id)})}made=made.concat(fresh);render();return fresh}
   function judge(n){halt();A.ab=new AbortController();
-    return judgeImage(localSample,n,checks,refBlobs,o.prompt,A.ab.signal).then(function(res){n.res=res;n.checkErr=null;render()},function(e){if(isFatal(e))throw e;n.checkErr=errText(e);render()})}
+    return judgeImage(localSample,n,checks,refBlobs,o.prompt,A.ab.signal,n.area?[areaCheck(n.area)]:null).then(function(res){n.res=res;n.checkErr=null;render()},function(e){if(isFatal(e))throw e;n.checkErr=errText(e);render()})}
   function judgeAll(list,i){i=i||0;if(i>=list.length)return Promise.resolve();say('검수 중 '+(i+1)+'/'+list.length);return judge(list[i]).then(function(){return judgeAll(list,i+1)})}
   function passed(){return made.filter(allPass)}
   function fixAll(list,i,out){i=i||0;out=out||[];if(i>=list.length)return Promise.resolve(out);halt();var n=list[i],fb=n.res.filter(function(r){return !r.pass&&r.box});say('틀린 곳만 수정 중 '+(i+1)+'/'+list.length);
-    return boxMask(n,fb.map(function(r){return r.box})).then(function(mask){return runJob({type:'edit',file:n.asset,mask:mask,prompt:fixPrompt(fb,o.prompt),denoise:.75})}).then(function(files){out=out.concat(put(files,[stem(n)+'_자동수정']));return fixAll(list,i+1,out)})}
+    return boxMask(n,fb.map(function(r){return r.box})).then(function(mask){return editJob(n,mask,fixPrompt(fb),.75,1)}).then(function(r){var fr=put(r.files,[stem(n)+'_자동수정']);fr.forEach(function(x){x.area=areaText(r.rect)});out=out.concat(fr);return fixAll(list,i+1,out)})}
   function step(pool){
     halt();var ok=passed();if(ok.length>=o.goal||round>=o.max)return Promise.resolve();
     round++;var bad=pool.filter(function(n){return !allPass(n)}).sort(function(a,b){return passCount(b)-passCount(a)});
@@ -1281,9 +1304,14 @@ function dragOn(el,start,move,end){el.addEventListener('pointerdown',function(e)
   function mv(ev){move(ev,st)}function up(ev){el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up);if(end)end(ev,st)}
   el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)})}
 function refList(){return S.nodes.filter(function(n){return n.ref&&n.kind!=='txt'})}
-function recheckNew(src,nn){
-  if(!src.res||S.running)return;if(!aiReady()){toast('수정본이 만들어졌습니다. 검수 AI가 연결되어 있으면 같은 항목으로 자동으로 다시 검수합니다.');return}
-  var oldQ={};S.checks.forEach(function(c){if(c.q)oldQ[c.text]=c.q});S.checks=src.res.map(function(r){return{text:r.text,must:r.must,q:oldQ[r.text]||''}});S.nodes.forEach(function(n){n.sel=false});nn.sel=true;toast('수정본을 같은 항목으로 다시 검수합니다.');runCheck();
+function recheckNew(src,list){
+  if(!Array.isArray(list))list=[list];if(!src.res||S.running)return;if(!aiReady()){toast('수정본이 만들어졌습니다. 검수 AI가 연결되어 있으면 같은 항목과 "고친 자리 확인" 항목으로 자동으로 다시 검수합니다.');return}
+  var oldQ={};S.checks.forEach(function(c){if(c.q)oldQ[c.text]=c.q});S.checks=src.res.filter(function(r){return !r.auto}).map(function(r){return{text:r.text,must:r.must,q:oldQ[r.text]||''}});S.nodes.forEach(function(n){n.sel=false});list.forEach(function(n){n.sel=true});
+  S.afterCheck=function(){var g=list.filter(function(n){return n.res});if(!g.length)return;g.sort(function(a,b){function sc(n){return(grade(n).key==='drop'?-100:0)+passCount(n)}return sc(b)-sc(a)});
+    S.nodes.forEach(function(n){n.sel=false});g[0].sel=true;render();
+    var bad=g[0].res.filter(function(r){return r.auto==='area'&&!r.pass&&!r.unk})[0];
+    toast(g.length>1?('수정본 '+g.length+'장을 다시 검수해 더 나은 것('+passCount(g[0])+'/'+g[0].res.length+')을 골라 두었습니다.'+(bad?' 다만 고친 자리에 이상한 점이 있다고 나왔습니다: '+bad.reason:'')):(bad?'고친 자리에 이상한 점이 있다고 나왔습니다: '+bad.reason:'수정본을 다시 검수했습니다.'),!!bad)};
+  toast('수정본을 같은 항목과 "고친 자리 확인"으로 다시 검수합니다.');runCheck();
 }
 function demoCheck(){
   var tg=sel().filter(function(n){return !n.ref&&n.kind!=='txt'}),cs=S.checks.filter(function(c){return c.text.trim()});

@@ -37,8 +37,11 @@ class C(BaseHTTPRequestHandler):
             return self.j({'name':name,'subfolder':'','type':'input'})
         if p=='/prompt':
             wf=json.loads(raw)['prompt']; pid=uuid.uuid4().hex[:10]; n=1
+            bad=check_wf(wf)
+            if bad: return self.j({'error':{'type':'prompt_outputs_failed_validation','message':'; '.join(bad)},'node_errors':{}},400)
             for v in wf.values():
                 if v['class_type']=='EmptyLatentImage': n=v['inputs']['batch_size']
+                if v['class_type'] in ('RepeatLatentBatch',): n=v['inputs']['amount']
             JOBS[pid]={'wf':wf,'polls':0,'n':n}; LOG.append(sorted(v['class_type'] for v in wf.values())); return self.j({'prompt_id':pid})
         if p=='/api/chat':
             d=json.loads(raw); m=d['messages'][0]; q=m['content']; imgs=len(m.get('images',[]))
@@ -49,8 +52,13 @@ class C(BaseHTTPRequestHandler):
                 elif '검수' in u.split('[사용자 말]')[-1]: c={'say':'항목을 정하고 검수를 준비했습니다.','actions':[{'type':'checks','items':[{'text':'초록색 텀블러다','must':True},{'text':'대리석 테이블 위다','must':False}]},{'type':'check','images':'all'}]}
                 else: c={'say':'이미지 %d장이 보입니다.'%u.count(' | '),'actions':[{'type':'select','which':'all'}]}
                 return self.j({'message':{'content':json.dumps(c,ensure_ascii=False)}})
-            if '검사 항목으로 나눠라' in q: c={'items':[{'text':'초록색 텀블러다','must':True},{'text':'로고가 정면이다','must':True},{'text':'대리석 테이블 위다','must':False}]}
+            if 'inpainting' in q:
+                LOG.append('translate:'+q.split('지시:')[-1].strip()[:40]); c={'prompt':'bare skin of the belly, waistband of green leggings'}
+            elif '검사 항목으로 나눠라' in q: c={'items':[{'text':'초록색 텀블러다','must':True},{'text':'로고가 정면이다','must':True},{'text':'대리석 테이블 위다','must':False}]}
             elif '머리 꼭대기' in q: c={'top':100,'chin':230,'bottom':930}
+            elif 'AREAFAIL' in q and '고친 자리(' in q:
+                items=re.findall(r'^(\d+)\. (.*)$',q.split('검사 항목:')[1],re.M); JC[0]+=1
+                c={'items':[{'n':int(n),'pass':not (t.startswith('고친 자리(') and JC[0]%2==1),'reason':'고친 자리에 작은 잔이 새로 생김' if (t.startswith('고친 자리(') and JC[0]%2==1) else '괜찮음','box':[420,560,520,640] if (t.startswith('고친 자리(') and JC[0]%2==1) else None,'fix':'bare skin, no objects'} for n,t in items]}
             elif 'AUTOPASS' in q:
                 JC[0]+=1; k=len(re.findall(r'^\d+\. ',q.split('검사 항목:')[1],re.M)); ok=JC[0]>=5
                 c={'items':[{'n':i+1,'pass':ok or i>0,'reason':'자동 시험 판정','box':None if (ok or i>0) else ([300,300,600,600] if JC[0]%2 else None)} for i in range(k)]}
@@ -59,5 +67,22 @@ class C(BaseHTTPRequestHandler):
             return self.j({'message':{'role':'assistant','content':json.dumps(c,ensure_ascii=False)}})
         self.j({},404)
 JC=[0]
+# 실제 ComfyUI 기본 노드의 필수 입력 (이름이나 입력이 틀리면 진짜 ComfyUI처럼 거절)
+NODES={'CheckpointLoaderSimple':['ckpt_name'],'CLIPTextEncode':['text','clip'],'EmptyLatentImage':['width','height','batch_size'],'KSampler':['seed','steps','cfg','sampler_name','scheduler','denoise','model','positive','negative','latent_image'],
+ 'VAEDecode':['samples','vae'],'VAEEncode':['pixels','vae'],'SaveImage':['filename_prefix','images'],'LoadImage':['image'],'LoadImageMask':['image','channel'],'SetLatentNoiseMask':['samples','mask'],
+ 'ImageCompositeMasked':['destination','source','x','y','resize_source'],'UpscaleModelLoader':['model_name'],'ImageUpscaleWithModel':['upscale_model','image'],'ImageScaleBy':['image','upscale_method','scale_by'],
+ 'ImageScale':['image','upscale_method','width','height','crop'],'ImageCrop':['image','width','height','x','y'],'CropMask':['mask','x','y','width','height'],'GrowMask':['mask','expand','tapered_corners'],
+ 'MaskToImage':['mask'],'ImageToMask':['image','channel'],'ImageBlur':['image','blur_radius','sigma'],'RepeatLatentBatch':['samples','amount'],'RepeatImageBatch':['image','amount']}
+def check_wf(wf):
+    bad=[]
+    for k,v in wf.items():
+        ct=v.get('class_type'); need=NODES.get(ct)
+        if need is None: bad.append('%s: 모르는 노드 %s'%(k,ct)); continue
+        for i in need:
+            if i not in v.get('inputs',{}): bad.append('%s(%s): 입력 %s 없음'%(k,ct,i))
+        for i,x in v.get('inputs',{}).items():
+            if isinstance(x,list) and len(x)==2 and isinstance(x[0],str) and x[0] not in wf: bad.append('%s: %s가 없는 노드 %s에 연결'%(k,i,x[0]))
+        if ct=='ImageBlur' and not (1<=v['inputs']['blur_radius']<=31): bad.append('blur_radius 범위')
+    return bad
 if __name__=='__main__':
     ThreadingHTTPServer(('127.0.0.1',int(sys.argv[1])),C).serve_forever()

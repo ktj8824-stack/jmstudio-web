@@ -248,25 +248,70 @@ def wf_gen(s, p):
 
 def wf_edit(s, p, image, mask):
     seed = random.randint(1, 2**48)
-    vals = {'%PROMPT%': p['prompt'], '%NEGATIVE%': p.get('negative') or s['negative'], '%IMAGE%': image, '%MASK%': mask,
+    neg = (p.get('negative') or s['negative'] or '')
+    if p.get('neg_extra'):
+        neg = (neg + ', ' if neg else '') + str(p['neg_extra'])[:300]
+    vals = {'%PROMPT%': p['prompt'], '%NEGATIVE%': neg, '%IMAGE%': image, '%MASK%': mask,
             '%DENOISE%': float(p.get('denoise', 0.75)), '%SEED%': seed, '%STEPS%': int(s['steps']), '%CFG%': float(s['cfg'])}
     c = custom_wf('edit', vals)
     if c:
         return c
-    return {
+    cnt = max(1, min(4, int(p.get('count') or 1)))
+    cr = p.get('crop') if isinstance(p.get('crop'), dict) else None
+    try:
+        cx, cy, cw, ch = [int(cr[k]) for k in ('x', 'y', 'w', 'h')] if cr else (0, 0, 0, 0)
+    except Exception:
+        cr = None
+    if cr and (cw < 64 or ch < 64 or cx < 0 or cy < 0):
+        cr = None
+    w = {
         '1': {'class_type': 'CheckpointLoaderSimple', 'inputs': {'ckpt_name': need_ckpt(s)}},
         '2': {'class_type': 'CLIPTextEncode', 'inputs': {'text': vals['%PROMPT%'], 'clip': ['1', 1]}},
         '3': {'class_type': 'CLIPTextEncode', 'inputs': {'text': vals['%NEGATIVE%'], 'clip': ['1', 1]}},
         '4': {'class_type': 'LoadImage', 'inputs': {'image': image}},
         '5': {'class_type': 'LoadImageMask', 'inputs': {'image': mask, 'channel': 'red'}},
-        '6': {'class_type': 'VAEEncode', 'inputs': {'pixels': ['4', 0], 'vae': ['1', 2]}},
-        '7': {'class_type': 'SetLatentNoiseMask', 'inputs': {'samples': ['6', 0], 'mask': ['5', 0]}},
-        '8': {'class_type': 'KSampler', 'inputs': {'seed': seed, 'steps': vals['%STEPS%'], 'cfg': vals['%CFG%'], 'sampler_name': s['sampler'], 'scheduler': s['scheduler'],
-                                                   'denoise': vals['%DENOISE%'], 'model': ['1', 0], 'positive': ['2', 0], 'negative': ['3', 0], 'latent_image': ['7', 0]}},
-        '9': {'class_type': 'VAEDecode', 'inputs': {'samples': ['8', 0], 'vae': ['1', 2]}},
-        '10': {'class_type': 'ImageCompositeMasked', 'inputs': {'destination': ['4', 0], 'source': ['9', 0], 'x': 0, 'y': 0, 'resize_source': False, 'mask': ['5', 0]}},
-        '11': {'class_type': 'SaveImage', 'inputs': {'filename_prefix': 'JM/edit', 'images': ['10', 0]}},
     }
+    if cr:   # 고칠 곳 주변만 잘라 1024 크기로 키워 다시 그린다 (세부가 덜 뭉개짐)
+        k = 1024.0 / max(cw, ch)
+        W2, H2 = max(64, int(round(cw * k / 8)) * 8), max(64, int(round(ch * k / 8)) * 8)
+        w['12'] = {'class_type': 'ImageCrop', 'inputs': {'image': ['4', 0], 'width': cw, 'height': ch, 'x': cx, 'y': cy}}
+        w['13'] = {'class_type': 'CropMask', 'inputs': {'mask': ['5', 0], 'x': cx, 'y': cy, 'width': cw, 'height': ch}}
+        img, msk, side = ['12', 0], ['13', 0], min(cw, ch)
+    else:
+        img, msk, side = ['4', 0], ['5', 0], 1024
+    g = max(4, min(32, int(side * 0.02)))
+    w['14'] = {'class_type': 'GrowMask', 'inputs': {'mask': msk, 'expand': g, 'tapered_corners': True}}
+    # 붙일 때 쓸 부드러운 가장자리 마스크 (칼로 자른 티가 나지 않게)
+    w['23'] = {'class_type': 'MaskToImage', 'inputs': {'mask': ['14', 0]}}
+    w['24'] = {'class_type': 'ImageBlur', 'inputs': {'image': ['23', 0], 'blur_radius': max(3, min(31, g)), 'sigma': max(1.0, g / 2.0)}}
+    w['25'] = {'class_type': 'ImageToMask', 'inputs': {'image': ['24', 0], 'channel': 'red'}}
+    if cr:
+        w['16'] = {'class_type': 'ImageScale', 'inputs': {'image': img, 'upscale_method': 'lanczos', 'width': W2, 'height': H2, 'crop': 'disabled'}}
+        w['18'] = {'class_type': 'ImageScale', 'inputs': {'image': ['23', 0], 'upscale_method': 'bilinear', 'width': W2, 'height': H2, 'crop': 'disabled'}}
+        w['19'] = {'class_type': 'ImageToMask', 'inputs': {'image': ['18', 0], 'channel': 'red'}}
+        enc_img, enc_mask = ['16', 0], ['19', 0]
+    else:
+        enc_img, enc_mask = img, ['14', 0]
+    w['6'] = {'class_type': 'VAEEncode', 'inputs': {'pixels': enc_img, 'vae': ['1', 2]}}
+    w['7'] = {'class_type': 'SetLatentNoiseMask', 'inputs': {'samples': ['6', 0], 'mask': enc_mask}}
+    lat = ['7', 0]
+    if cnt > 1:
+        w['20'] = {'class_type': 'RepeatLatentBatch', 'inputs': {'samples': ['7', 0], 'amount': cnt}}
+        lat = ['20', 0]
+    w['8'] = {'class_type': 'KSampler', 'inputs': {'seed': seed, 'steps': vals['%STEPS%'], 'cfg': vals['%CFG%'], 'sampler_name': s['sampler'], 'scheduler': s['scheduler'],
+                                                   'denoise': vals['%DENOISE%'], 'model': ['1', 0], 'positive': ['2', 0], 'negative': ['3', 0], 'latent_image': lat}}
+    w['9'] = {'class_type': 'VAEDecode', 'inputs': {'samples': ['8', 0], 'vae': ['1', 2]}}
+    out = ['9', 0]
+    if cr:
+        w['21'] = {'class_type': 'ImageScale', 'inputs': {'image': ['9', 0], 'upscale_method': 'lanczos', 'width': cw, 'height': ch, 'crop': 'disabled'}}
+        out = ['21', 0]
+    dest = ['4', 0]
+    if cnt > 1:
+        w['22'] = {'class_type': 'RepeatImageBatch', 'inputs': {'image': ['4', 0], 'amount': cnt}}
+        dest = ['22', 0]
+    w['10'] = {'class_type': 'ImageCompositeMasked', 'inputs': {'destination': dest, 'source': out, 'x': cx if cr else 0, 'y': cy if cr else 0, 'resize_source': False, 'mask': ['25', 0]}}
+    w['11'] = {'class_type': 'SaveImage', 'inputs': {'filename_prefix': 'JM/edit', 'images': ['10', 0]}}
+    return w
 
 
 def wf_upscale(s, image):
