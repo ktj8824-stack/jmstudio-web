@@ -52,7 +52,9 @@ class C(BaseHTTPRequestHandler):
                 elif '검수' in u.split('[사용자 말]')[-1]: c={'say':'항목을 정하고 검수를 준비했습니다.','actions':[{'type':'checks','items':[{'text':'초록색 텀블러다','must':True},{'text':'대리석 테이블 위다','must':False}]},{'type':'check','images':'all'}]}
                 else: c={'say':'이미지 %d장이 보입니다.'%u.count(' | '),'actions':[{'type':'select','which':'all'}]}
                 return self.j({'message':{'content':json.dumps(c,ensure_ascii=False)}})
-            if 'inpainting' in q:
+            if '보이는 그대로 빠짐없이 옮겨 적어라' in q:
+                c={'texts':read_texts(m.get('images',[]))}
+            elif 'inpainting' in q:
                 LOG.append('translate:'+q.split('지시:')[-1].strip()[:40]); c={'prompt':'bare skin of the belly, waistband of green leggings'}
             elif '검사 항목으로 나눠라' in q: c={'items':[{'text':'초록색 텀블러다','must':True},{'text':'로고가 정면이다','must':True},{'text':'대리석 테이블 위다','must':False}]}
             elif '머리 꼭대기' in q: c={'top':100,'chin':230,'bottom':930}
@@ -67,6 +69,19 @@ class C(BaseHTTPRequestHandler):
             return self.j({'message':{'role':'assistant','content':json.dumps(c,ensure_ascii=False)}})
         self.j({},404)
 JC=[0]
+# 글자 읽기 모의: 수정 엔진 결과(파란 칠)가 있으면 "수정본"으로 본다. TXT['mode']: same=같음, gone=고친 자리 밖 "P4" 하나가 바뀜, flaky=수정본 첫 읽기만 하나 빠뜨림
+TXT={'mode':'same','reads':[]}
+def read_texts(imgs):
+    import base64
+    im=Image.open(io.BytesIO(base64.b64decode(imgs[0]))).convert('RGB').resize((100,100))
+    edited=sum(1 for px in im.getdata() if px[2]>200 and px[0]<90 and px[1]<140)>3
+    base=[{'t':'1 P4','box':[100,250,160,270]},{'t':'9 P4','box':[200,250,260,270]},{'t':'합계 81','box':[700,700,800,730]},{'t':'허리 글자','box':[580,585,620,607]}]
+    k=sum(1 for r in TXT['reads'] if r==edited); TXT['reads'].append(edited)
+    if not edited: return base
+    out=[dict(x) for x in base]; out[3]['t']='바뀐 글자'
+    if TXT['mode']=='gone': out[1]['t']='9 P6'
+    if TXT['mode']=='flaky' and k==0: out.pop(1)
+    return out
 # 실제 ComfyUI 기본 노드의 필수 입력 (이름이나 입력이 틀리면 진짜 ComfyUI처럼 거절)
 NODES={'CheckpointLoaderSimple':['ckpt_name'],'CLIPTextEncode':['text','clip'],'EmptyLatentImage':['width','height','batch_size'],'KSampler':['seed','steps','cfg','sampler_name','scheduler','denoise','model','positive','negative','latent_image'],
  'VAEDecode':['samples','vae'],'VAEEncode':['pixels','vae'],'SaveImage':['filename_prefix','images'],'LoadImage':['image'],'LoadImageMask':['image','channel'],'SetLatentNoiseMask':['samples','mask'],

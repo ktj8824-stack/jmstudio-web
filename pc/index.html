@@ -715,7 +715,38 @@ function toRes(checks,arr,geom){var items=arr.filter(function(a){return a&&typeo
 function mergeRes(a,b){return a.map(function(r,k){return r.unk&&b[k]&&!b[k].unk?b[k]:r})}
 var BASE_CHECK={text:'AI 오류가 없다: 원래 없어야 할 물건, 떠 있거나 몸·옷에 박힌 조각, 잘린 물체, 경계 자국이 보이지 않는다',must:true,auto:'base'};
 function areaCheck(t){return{text:'고친 자리('+t+')가 주변과 자연스럽게 이어지고, 원래 없던 물건·조각·경계 자국이 새로 생기지 않았다',must:true,auto:'area'}}
-function withAuto(checks,extra){var out=checks.filter(function(c){return !c.auto&&!/^AI 오류가 없다|^고친 자리\(/.test(c.text)});if(!S.noBase)out.push(BASE_CHECK);return out.concat(extra||[])}
+function withAuto(checks,extra){var out=checks.filter(function(c){return !c.auto&&!/^AI 오류가 없다|^고친 자리\(|^고친 자리 밖의 글자/.test(c.text)});if(!S.noBase)out.push(BASE_CHECK);return out.concat(extra||[])}
+/* 고친 자리 밖 글자·숫자 확인: 그림 전체를 다시 그리는 수정 엔진은 고친 곳 밖의 작은 글자까지 바꾼다
+   (12-05 시험: 엄지 장갑을 고쳤더니 앱 화면의 "P4"가 "P6"으로 바뀜). 원본과 수정본의 글자를 따로 읽고(관찰), 비교는 프로그램이 한다.
+   AI가 글자를 잘못 읽어 생기는 헛짚음을 줄이려고, 다른 점이 보이면 한 번 더 읽어 두 번 다 없을 때만 불합격으로 한다. */
+var KEEP_TEXT='고친 자리 밖의 글자·숫자가 원본과 같다';
+var QR='첨부한 이미지는 1000×1000 정사각형 가운데에 놓여 있고 남는 회색 여백은 이미지가 아니다. 이미지 안에 적힌 글자와 숫자(간판, 화면, 라벨, 버튼, 표 안의 작은 글자 포함)를 보이는 그대로 빠짐없이 옮겨 적어라. 고치거나 짐작해서 채우지 말고, 읽을 수 없는 글자는 적지 않는다. 한 덩어리(한 줄이나 한 칸)마다 하나씩, 그 글자를 감싸는 네모를 box에 [왼쪽,위,오른쪽,아래] 픽셀 좌표로 적는다. 글자가 없으면 빈 목록. JSON만 출력: {"texts":[{"t":"...","box":[10,20,200,60]}]}';
+function normTxt(t){return String(t||'').toLowerCase().replace(/[\s.,·:;!?'"‘’“”()\[\]{}<>~\-_/\\|•…]+/g,'')}
+function readTexts(sample,n,signal){return getBlob(n).then(squareView).then(function(sv){return sample.json(QR,{images:[sv.blob],signal:signal,cache:false}).then(function(v){var o=parseJson(v),arr=o&&(Array.isArray(o.texts)?o.texts:pickArr(o));if(!Array.isArray(arr))throw new Error('글자 읽기 형식 오류');
+  return arr.map(function(a){if(typeof a==='string')a={t:a};if(!a||typeof a!=='object')return null;var t=normTxt(a.t||a.text||a['글자']);if(!t)return null;var b=normBox(parseBox(a.box),sv.geom);return{t:t,raw:String(a.t||a.text||a['글자']).slice(0,40),box:b}}).filter(Boolean)})})}
+function inRect(b,r){if(!b||!r)return false;var cx=b.x+b.w/2,cy=b.y+b.h/2,m=.03;return cx>=r.x0-m&&cx<=r.x1+m&&cy>=r.y0-m&&cy<=r.y1+m}
+function occ(hay,t){var c=0,i=0;while((i=hay.indexOf(t,i))>=0){c++;i+=t.length}return c}
+function textGone(orig,news,rect){
+  /* orig: 원본을 읽은 목록들(여러 번이면 모든 번에 나온 것만 믿는다), news: 수정본을 읽은 목록들(한 번이라도 나오면 있다고 본다) */
+  var base=null;orig.forEach(function(list){var cnt={},box={};list.forEach(function(x){if(inRect(x.box,rect))return;cnt[x.t]=(cnt[x.t]||0)+1;if(!box[x.t])box[x.t]={raw:x.raw,box:x.box}});
+    if(!base){base={cnt:cnt,box:box};return}Object.keys(base.cnt).forEach(function(t){base.cnt[t]=Math.min(base.cnt[t],cnt[t]||0)})});
+  if(!base)return[];var hays=news.map(function(list){return list.map(function(x){return x.t}).join('\u0001')}),out=[];
+  Object.keys(base.cnt).forEach(function(t){var c=base.cnt[t];if(!c)return;var have=Math.max.apply(null,hays.map(function(hy){return occ(hy,t)}));if(have<c)out.push({t:t,raw:base.box[t].raw,box:base.box[t].box,n:c-have})});return out}
+function keepText(sample,src,n,signal){
+  var rect=n.rect||null;src._ocr=src._ocr||[];
+  function o1(){return src._ocr.length?Promise.resolve(src._ocr[0]):readTexts(sample,src,signal).then(function(l){src._ocr.push(l);return l})}
+  return o1().then(function(a){if(!a.filter(function(x){return !inRect(x.box,rect)}).length)return null;
+    return readTexts(sample,n,signal).then(function(b){if(!textGone([a],[b],rect).length)return{text:KEEP_TEXT,must:true,auto:'keep',pass:true,unk:false,reason:'원본에서 읽은 글자·숫자 '+a.length+'덩어리가 수정본에도 그대로 있습니다.',fix:'',edited:false,box:null};
+      var p2=src._ocr.length>1?Promise.resolve(src._ocr[1]):readTexts(sample,src,signal).then(function(l){src._ocr.push(l);return l});
+      return Promise.all([p2,readTexts(sample,n,signal)]).then(function(r){var gone=textGone([a,r[0]],[b,r[1]],rect);
+        if(!gone.length)return{text:KEEP_TEXT,must:true,auto:'keep',pass:true,unk:false,reason:'처음 비교에서 다른 점이 보였지만, 다시 읽어 보니 원본 글자가 그대로 있습니다.',fix:'',edited:false,box:null};
+        var bx=null;gone.forEach(function(g){if(!g.box)return;if(!bx)bx={x0:g.box.x,y0:g.box.y,x1:g.box.x+g.box.w,y1:g.box.y+g.box.h};else{bx.x0=Math.min(bx.x0,g.box.x);bx.y0=Math.min(bx.y0,g.box.y);bx.x1=Math.max(bx.x1,g.box.x+g.box.w);bx.y1=Math.max(bx.y1,g.box.y+g.box.h)}});
+        var box=bx&&(bx.x1-bx.x0)*(bx.y1-bx.y0)<.5?{x:bx.x0,y:bx.y0,w:Math.max(.03,bx.x1-bx.x0),h:Math.max(.03,bx.y1-bx.y0)}:null;
+        return{text:KEEP_TEXT,must:true,auto:'keep',pass:false,unk:false,reason:'고친 자리 밖에서 원본 글자가 달라졌거나 사라졌습니다: '+gone.slice(0,5).map(function(g){return '"'+g.raw+'"'+(g.n>1?'('+g.n+'곳)':'')}).join(', ')+(gone.length>5?' 외 '+(gone.length-5)+'개':'')+'. 원본과 견주어 보고, 그 글자만 원본에서 다시 가져오거나 다른 후보를 쓰세요. (AI가 두 번 읽어 두 번 다 다르게 나온 것만 적었습니다)',fix:'',edited:false,box:box}})})})}
+function judgeN(sample,n,checks,refBlobs,promptText,signal){
+  return judgeImage(sample,n,checks,refBlobs,promptText,signal,n.area?[areaCheck(n.area)]:null).then(function(res){
+    var src=n.parent&&S.nodes.filter(function(x){return x.id===n.parent})[0];if(!src||S.noKeep)return res;
+    return keepText(sample,src,n,signal).then(function(k){return k?res.concat([k]):res},function(e){if(isFatal(e))throw e;return res.concat([{text:KEEP_TEXT,must:true,auto:'keep',pass:false,unk:true,reason:'판정 못 함 — 글자를 읽는 중 AI 답을 알아듣지 못했습니다('+errText(e)+'). 다시 검수해 주세요.',fix:'',edited:false,box:null}])})})}
 function isFatal(e){if(!e)return false;if(e.name==='AbortError'||e.code==='not_granted')return true;var m=String(e.message||'');return /설정|연결하지 못했습니다|API 키|모델을 골라/.test(m)}
 function delay(ms){return new Promise(function(r){setTimeout(r,ms)})}
 /* 2단계 검수: 조건을 들이밀면 "네"라고 하는 버릇을 피하려고, 먼저 답을 모르는 질문으로 본 것을 받고(관찰), 그 기록만 보고 글로 판정한다.
@@ -782,7 +813,7 @@ function runCheck(){
       function next(){
         if(!S.running||i>=tg.length){S.running=false;var ac=S.afterCheck;S.afterCheck=null;if(ac&&i>=tg.length)setTimeout(ac,50);if(i>=tg.length){S.progress=failed.length?('완료 · '+(tg.length-failed.length)+'장 검수, '+failed.length+'장 실패'):'완료';if(failed.length){S.msg=failed.length+'장은 AI가 세 번 물어도 제대로 답하지 않아 검수하지 못했습니다('+failed[0].checkErr+'). 그 이미지만 골라 두었으니 "검수 실행"을 다시 눌러 주세요.';S.nodes.forEach(function(x){x.sel=failed.indexOf(x)>=0})}S.panelOpen=false;if(panel.parentNode===$('mbox')&&!failed.length){closeModal();toast('검수가 끝났습니다.')}}render();return}
         var n=tg[i];S.abort=new AbortController();
-        return judgeImage(sample,n,checks,refBlobs,promptText,S.abort.signal,n.area?[areaCheck(n.area)]:null).then(function(res){n.res=res;n.checkErr=null},function(e){if(isFatal(e))throw e;n.checkErr=errText(e);failed.push(n)}).then(function(){
+        return judgeN(sample,n,checks,refBlobs,promptText,S.abort.signal).then(function(res){n.res=res;n.checkErr=null},function(e){if(isFatal(e))throw e;n.checkErr=errText(e);failed.push(n)}).then(function(){
           i++;S.progress=i+'/'+tg.length;render();return next();
         });
       }
@@ -877,7 +908,7 @@ var store={pid:null,pname:'',ready:false,last:null,timer:null,busy:false,dirty:f
 window.__store=store;
 function setSave(t,warn){var e=$('save');if(e){e.textContent=t;e.style.color=warn?'#FFD38A':'#B8B5AC'}}
 function keep(n){return n.kind==='txt'||!!n.asset}
-function snap(n){return{id:n.id,ord:n.ord,kind:n.kind||'img',x:Math.round(n.x),y:Math.round(n.y),w:Math.round(n.w),h:Math.round(n.h),name:n.name||'',text:n.text||'',ref:!!n.ref,res:n.res||null,asset:n.asset||null,src:n.from||'',meas:n.meas||null,area:n.area||''}}
+function snap(n){return{id:n.id,ord:n.ord,kind:n.kind||'img',x:Math.round(n.x),y:Math.round(n.y),w:Math.round(n.w),h:Math.round(n.h),name:n.name||'',text:n.text||'',ref:!!n.ref,res:n.res||null,asset:n.asset||null,src:n.from||'',meas:n.meas||null,area:n.area||'',parent:n.parent||'',rect:n.rect||null}}
 function fullSnap(){
   var ok={};S.nodes.forEach(function(n){if(keep(n))ok[n.id]=1});
   var gs=S.groups.map(function(g){return{id:g.id,name:g.name,c:g.c,members:g.members.filter(function(m){return ok[m]})}}).filter(function(g){return g.members.length});
@@ -949,8 +980,8 @@ function applySnap(m,mode){var loaded=[],base=0,old={};S.nodes.forEach(function(
       m.nodes.forEach(function(v){
         var isT=v.kind==='txt';
         if(!isT&&!(typeof v.asset==='string'&&/^[A-Za-z0-9_-]+\.(png|jpg|webp|gif)$/.test(v.asset)))return;
-        var res=Array.isArray(v.res)?v.res.map(function(q){return{text:String(q.text||''),must:!!q.must,pass:q.pass===true,unk:!!q.unk,auto:q.auto==='base'||q.auto==='area'?q.auto:undefined,fix:String(q.fix||''),reason:String(q.reason||''),edited:!!q.edited,box:normBox(q.box)}}):null;
-        var n0={id:String(v.id),ord:Number(v.ord)||0,kind:isT?'txt':'img',x:Number(v.x)||0,y:Number(v.y)||0,w:Number(v.w)||180,h:Number(v.h)||180,name:String(v.name||''),text:String(v.text||''),ref:!!v.ref,res:res,asset:isT?null:v.asset,src:isT?null:IMG(v.asset),sel:false};n0.from=String(v.src||'').slice(0,40);n0.meas=normMeas(v.meas);n0.area=String(v.area||'').slice(0,60);
+        var res=Array.isArray(v.res)?v.res.map(function(q){return{text:String(q.text||''),must:!!q.must,pass:q.pass===true,unk:!!q.unk,auto:q.auto==='base'||q.auto==='area'||q.auto==='keep'?q.auto:undefined,fix:String(q.fix||''),reason:String(q.reason||''),edited:!!q.edited,box:normBox(q.box)}}):null;
+        var n0={id:String(v.id),ord:Number(v.ord)||0,kind:isT?'txt':'img',x:Number(v.x)||0,y:Number(v.y)||0,w:Number(v.w)||180,h:Number(v.h)||180,name:String(v.name||''),text:String(v.text||''),ref:!!v.ref,res:res,asset:isT?null:v.asset,src:isT?null:IMG(v.asset),sel:false};n0.from=String(v.src||'').slice(0,40);n0.meas=normMeas(v.meas);n0.area=String(v.area||'').slice(0,60);n0.parent=String(v.parent||'').slice(0,40);n0.rect=normR01(v.rect);
         var n=old[n0.id];if(n&&mode==='sync'){if(n.kind==='txt'&&n.text!==n0.text&&els[n.id]){els[n.id].remove();delete els[n.id]}var sl=n.sel;Object.assign(n,n0);n.sel=sl}else n=n0;
         loaded.push(n);base=Math.max(base,n.ord);
       });
@@ -1093,7 +1124,7 @@ function openEdit(n,opt){
     var tmp=document.createElement('canvas');tmp.width=cv.width;tmp.height=cv.height;var t=tmp.getContext('2d');t.drawImage(cv,0,0);t.globalCompositeOperation='source-in';t.fillStyle='#fff';t.fillRect(0,0,tmp.width,tmp.height);
     var out=document.createElement('canvas');out.width=cv.width;out.height=cv.height;var o=out.getContext('2d');o.fillStyle='#000';o.fillRect(0,0,out.width,out.height);o.drawImage(tmp,0,0);
     var mask=out.toDataURL('image/png').split(',')[1],src=E.node;closeEdit();toast('수정을 시작했습니다. 끝나면 캔버스 아래쪽에 새 이미지로 놓입니다. 원본은 그대로 남습니다.');
-    editJob(src,mask,pr.value.trim(),(+dn.value)/100,2).then(function(r){var fresh=addFiles(r.files,r.files.map(function(_,i){return stem(src)+'_수정'+(r.files.length>1?(i+1):'')}),null,src.from);var at=areaText(r.rect);fresh.forEach(function(x){x.area=at});
+    editJob(src,mask,pr.value.trim(),(+dn.value)/100,2).then(function(r){var fresh=addFiles(r.files,r.files.map(function(_,i){return stem(src)+'_수정'+(r.files.length>1?(i+1):'')}),null,src.from);var at=areaText(r.rect),rn=normRect(r.rect);fresh.forEach(function(x){x.area=at;x.parent=src.id;x.rect=rn});
       toast('수정본 '+fresh.length+'장이 만들어졌습니다. 원본은 그대로 남습니다.');if(src.res&&fresh.length)recheckNew(src,fresh)},function(e){toast('수정하지 못했습니다: '+e.message,true)});
   }})]));
   E.open=true;$('edit').style.display='grid';document.body.dataset.modal='1';
@@ -1248,6 +1279,8 @@ function maskRect(b64){return new Promise(function(res){var im=new Image();im.on
   res(x1<0?null:{W:W,H:H,x0:x0/k,y0:y0/k,x1:(x1+1)/k,y1:(y1+1)/k})};im.onerror=function(){res(null)};im.src='data:image/png;base64,'+b64})}
 function cropFor(r){var bw=r.x1-r.x0,bh=r.y1-r.y0,pad=Math.max(48,Math.max(bw,bh)*0.6),side=Math.max(Math.max(bw,bh)+pad*2,Math.min(384,r.W,r.H)),w=Math.min(r.W,side),hh=Math.min(r.H,side),cx=(r.x0+r.x1)/2,cy=(r.y0+r.y1)/2;
   var x=Math.round(Math.min(Math.max(0,cx-w/2),r.W-w)),y=Math.round(Math.min(Math.max(0,cy-hh/2),r.H-hh));w=Math.floor(w/8)*8;hh=Math.floor(hh/8)*8;if(w>=r.W*0.85&&hh>=r.H*0.85)return null;return{x:x,y:y,w:w,h:hh}}
+function normR01(v){if(!v||typeof v!=='object')return null;var a=[v.x0,v.y0,v.x1,v.y1].map(Number);if(!a.every(isFinite))return null;a=a.map(function(x){return Math.max(0,Math.min(1,x))});return a[2]>a[0]&&a[3]>a[1]?{x0:a[0],y0:a[1],x1:a[2],y1:a[3]}:null}
+function normRect(r){return r&&r.W&&r.H?{x0:r.x0/r.W,y0:r.y0/r.H,x1:r.x1/r.W,y1:r.y1/r.H}:null}
 function areaText(r){if(!r)return '';function p(v,t){return Math.round(v/t*100)}return '가로 '+p(r.x0,r.W)+'~'+p(r.x1,r.W)+'%, 세로 '+p(r.y0,r.H)+'~'+p(r.y1,r.H)+'% 부근'}
 function hasHangul(t){return /[가-힣]/.test(t||'')}
 function toEnPrompt(t){if(!hasHangul(t)||!aiReady())return Promise.resolve({text:t,ko:hasHangul(t)});
@@ -1261,11 +1294,11 @@ function autoLoop(o){
   function say(t){autoMsg('자동 반복 '+round+'/'+o.max+'회 · '+t)}
   function put(files,names){var first=!gid,fresh=addFiles(files,names,first?'자동 '+tag:null,modelLabel());if(first)gid=S.groups[S.groups.length-1].id;else{var g=S.groups.filter(function(x){return x.id===gid})[0];if(g)fresh.forEach(function(n){g.members.push(n.id)})}made=made.concat(fresh);render();return fresh}
   function judge(n){halt();A.ab=new AbortController();
-    return judgeImage(localSample,n,checks,refBlobs,o.prompt,A.ab.signal,n.area?[areaCheck(n.area)]:null).then(function(res){n.res=res;n.checkErr=null;render()},function(e){if(isFatal(e))throw e;n.checkErr=errText(e);render()})}
+    return judgeN(localSample,n,checks,refBlobs,o.prompt,A.ab.signal).then(function(res){n.res=res;n.checkErr=null;render()},function(e){if(isFatal(e))throw e;n.checkErr=errText(e);render()})}
   function judgeAll(list,i){i=i||0;if(i>=list.length)return Promise.resolve();say('검수 중 '+(i+1)+'/'+list.length);return judge(list[i]).then(function(){return judgeAll(list,i+1)})}
   function passed(){return made.filter(allPass)}
   function fixAll(list,i,out){i=i||0;out=out||[];if(i>=list.length)return Promise.resolve(out);halt();var n=list[i],fb=n.res.filter(function(r){return !r.pass&&r.box});say('틀린 곳만 수정 중 '+(i+1)+'/'+list.length);
-    return boxMask(n,fb.map(function(r){return r.box})).then(function(mask){return editJob(n,mask,fixPrompt(fb),.75,1)}).then(function(r){var fr=put(r.files,[stem(n)+'_자동수정']);fr.forEach(function(x){x.area=areaText(r.rect)});out=out.concat(fr);return fixAll(list,i+1,out)})}
+    return boxMask(n,fb.map(function(r){return r.box})).then(function(mask){return editJob(n,mask,fixPrompt(fb),.75,1)}).then(function(r){var fr=put(r.files,[stem(n)+'_자동수정']);fr.forEach(function(x){x.area=areaText(r.rect);x.parent=n.id;x.rect=normRect(r.rect)});out=out.concat(fr);return fixAll(list,i+1,out)})}
   function step(pool){
     halt();var ok=passed();if(ok.length>=o.goal||round>=o.max)return Promise.resolve();
     round++;var bad=pool.filter(function(n){return !allPass(n)}).sort(function(a,b){return passCount(b)-passCount(a)});
@@ -1308,9 +1341,9 @@ function recheckNew(src,list){
   var oldQ={};S.checks.forEach(function(c){if(c.q)oldQ[c.text]=c.q});S.checks=src.res.filter(function(r){return !r.auto}).map(function(r){return{text:r.text,must:r.must,q:oldQ[r.text]||''}});S.nodes.forEach(function(n){n.sel=false});list.forEach(function(n){n.sel=true});
   S.afterCheck=function(){var g=list.filter(function(n){return n.res});if(!g.length)return;g.sort(function(a,b){function sc(n){return(grade(n).key==='drop'?-100:0)+passCount(n)}return sc(b)-sc(a)});
     S.nodes.forEach(function(n){n.sel=false});g[0].sel=true;render();
-    var bad=g[0].res.filter(function(r){return r.auto==='area'&&!r.pass&&!r.unk})[0];
-    toast(g.length>1?('수정본 '+g.length+'장을 다시 검수해 더 나은 것('+passCount(g[0])+'/'+g[0].res.length+')을 골라 두었습니다.'+(bad?' 다만 고친 자리에 이상한 점이 있다고 나왔습니다: '+bad.reason:'')):(bad?'고친 자리에 이상한 점이 있다고 나왔습니다: '+bad.reason:'수정본을 다시 검수했습니다.'),!!bad)};
-  toast('수정본을 같은 항목과 "고친 자리 확인"으로 다시 검수합니다.');runCheck();
+    var bad=g[0].res.filter(function(r){return(r.auto==='area'||r.auto==='keep')&&!r.pass&&!r.unk})[0];
+    toast(g.length>1?('수정본 '+g.length+'장을 다시 검수해 더 나은 것('+passCount(g[0])+'/'+g[0].res.length+')을 골라 두었습니다.'+(bad?' 다만 고친 자리나 그 밖에 이상한 점이 있다고 나왔습니다: '+bad.reason:'')):(bad?'고친 자리나 그 밖에 이상한 점이 있다고 나왔습니다: '+bad.reason:'수정본을 다시 검수했습니다.'),!!bad)};
+  toast('수정본을 같은 항목과 "고친 자리 확인", "고친 자리 밖 글자 확인"으로 다시 검수합니다.');runCheck();
 }
 function demoCheck(){
   var tg=sel().filter(function(n){return !n.ref&&n.kind!=='txt'}),cs=S.checks.filter(function(c){return c.text.trim()});

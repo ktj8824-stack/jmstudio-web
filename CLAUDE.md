@@ -39,7 +39,7 @@ docs/            진행판(html, pdf), 홈 화면 시안(design/)
 
 1. `pc/index.html`, `pc/server.py`, `tools/web_shim.js`를 고친다.
 2. `python3 tools/build.py` (웹 미리보기 다시 만들기. shim을 고쳤을 때는 필수)
-3. `sh test/all.sh` → 열두 줄 모두 `errors []` 여야 한다. (Chrome + `pip install playwright` 필요. Chrome 경로는 환경변수 `CHROME`)
+3. `sh test/all.sh` → 열세 줄 모두 `errors []` 여야 한다. (Chrome + `pip install playwright` 필요. Chrome 경로는 환경변수 `CHROME`)
 4. 커밋·푸시하면 1~2분 뒤 웹 미리보기에 반영된다.
 5. PC 프로그램에 반영하려면 사용자 PC의 `새 폴더`에 `index.html`, `server.py`를 덮어쓰고 `start.bat`을 다시 실행해야 한다. PC가 꺼져 있으면 못 한다고 말한다.
 
@@ -59,6 +59,7 @@ docs/            진행판(html, pdf), 홈 화면 시안(design/)
 | 검수: 프롬프트→항목→이미지별 합격·불합격·이유·위치(box)·영어 수정 지시(fix) | `makeChecks` `runCheck` `judgeImage`(3번까지 다시 묻기, 실패한 장만 건너뜀, 꼼꼼 검수 `S.strict`) `judgeQ` `squareView`(1000×1000 정사각형으로 보여 줌, 좌표 되돌리기는 `normBox(v,geom)`) `parseJson` `toRes`(번호·합격 표기 여러 형식, 모르면 `unk`=판정 못 함) | 가상 AI 시뮬레이션 통과(`test/simcheck.py`), 진짜 AI 미확인 |
 | 검수 리포트: 틀린 곳 네모, 기준과 비교, 키·등신 재기 | `openReport` `drawReport` `paintBoxes` `addLines` `sizeInfo` | 가짜 AI로만 시험 |
 | 그 부분만 고치기 + 자동 재검수 (v6 개편: 사용자 사진에서 허리에 작은 잔이 새로 생긴 문제) | `openEdit` `editJob`(한국어 지시→영어 `toEnPrompt`, 칠한 곳 주변만 잘라 1024로 키워 다시 그림 `maskRect` `cropFor`, 후보 2장, 떠 있는·몸에 박힌 물건 금지 `EDIT_NEG`) 서버 `wf_edit`(ImageCrop·GrowMask·ImageBlur로 부드럽게 붙임·RepeatLatentBatch) `recheckNew`(후보 모두 재검수 후 더 나은 것 선택) `BASE_CHECK`(모든 검수에 AI 오류 항목) `areaCheck`(고친 자리 확인) | 가짜 ComfyUI·AI로 시험(`test/edit.py`, mock이 노드 이름·입력 검사). **진짜 ComfyUI에서 노드 동작·결과 품질 미확인** |
+| 고친 자리 밖 글자·숫자 확인 (12-05 뉴테이크 수정에서 엄지 장갑을 고쳤더니 앱 화면 "P4"가 "P6"으로 바뀐 문제) | `judgeN` `keepText`(원본·수정본 글자를 따로 읽고 비교는 프로그램이, 고친 자리 `n.rect` 안은 제외, 다르면 한 번 더 읽어 두 번 다 다를 때만 불합격) `textGone` `readTexts`, 수정본에 `n.parent` `n.rect` 저장 | 가짜 AI로 시험(`test/keep.py`: 그대로/바뀜/AI가 한 번 잘못 읽음 3가지 통과), 진짜 AI 미확인 |
 | 합격할 때까지 자동으로 | `autoLoop` `boxMask` | 가짜 AI로만 시험 |
 | 앱 안 대화창(AI 조수) | `openChat` `chatSend` `runAct` `CHAT_SYS`, 서버 `chat` | 가짜 AI로만 시험 |
 | 출처(모델) 표시, 모델별 통계, CSV | `openSrc`, 검수 기록 화면 | 시험 통과 |
