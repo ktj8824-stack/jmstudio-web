@@ -597,6 +597,7 @@ function renderFloat(){
   if(simg.length===1)menu.appendChild(h('button',{cls:'btn ghost',text:simg[0].res?'검수 결과 자세히':'자세히 보기',onclick:function(){openReport(simg[0])}}));
   if(simg.length===1&&!ph)menu.appendChild(h('button',{cls:'btn ghost',text:'부분 수정',onclick:function(){openEdit(simg[0])}}));
   if(simg.length)menu.appendChild(h('button',{cls:'btn ghost',text:'업스케일',onclick:function(){upscaleSel()}}));
+  if(simg.length===2&&!ph){var pr2=simg.slice().sort(byOrd);menu.appendChild(h('button',{cls:'btn ghost',text:'고친 부분만 원본에 붙이기',title:'먼저 올린 것이 원본, 나중 것이 고친 그림',onclick:function(){if(needSaved(pr2[0]))openEdit(pr2[1],{paste:pr2[0]})}}))}
   var stx=s.filter(function(n){return n.kind==='txt'&&n.text.trim()});
   if(stx.length===1&&!simg.length){menu.appendChild(h('button',{cls:'btn ghost',text:'이 장면 만들기',onclick:function(){refreshHealth().then(function(){openGen()})}}));if(!window.JM_WEB)menu.appendChild(h('button',{cls:'btn ghost',text:'합격할 때까지 자동으로',onclick:function(){refreshHealth().then(function(){openGen(true)})}}))}
   menu.appendChild(h('button',{cls:'btn ghost',text:'나란히 비교',onclick:openCompare}));
@@ -1108,6 +1109,20 @@ function openEdit(n,opt){
   var dn=inp('range',75,{min:'30',max:'100','aria-label':'바꾸는 정도'}),dv=h('span',{cls:'cap',text:'75%'});dn.addEventListener('input',function(){dv.textContent=dn.value+'%'});
   var tPaint=h('button',{cls:'btn pri',text:'칠하기'}),tErase=h('button',{cls:'btn',text:'지우개'});
   tPaint.onclick=function(){E.erase=false;tPaint.className='btn pri';tErase.className='btn'};tErase.onclick=function(){E.erase=true;tErase.className='btn pri';tPaint.className='btn'};
+  if(opt.paste){var orig=opt.paste;
+    side.appendChild(h('h2',{style:'margin:0;font-size:15px',text:'고친 부분만 원본에 붙이기'}));
+    side.appendChild(h('div',{cls:'cap',style:'line-height:1.6',text:'다른 곳(나노바나나 등)에서 고친 그림입니다. 실제로 고친 부분만 빨갛게 칠하세요. 칠한 곳만 원본 "'+orig.name+'" 위에 붙이고, 나머지(글자·숫자·해상도)는 원본 그대로 둡니다. 크기가 달라도 위치를 자동으로 맞춥니다. AI·크레딧을 쓰지 않습니다.'}));
+    side.appendChild(h('div',{cls:'row'},[tPaint,tErase,h('button',{cls:'btn',text:'전부 지우기',onclick:function(){cv.getContext('2d').clearRect(0,0,cv.width,cv.height);E.painted=false}})]));
+    side.appendChild(field('붓 크기',br));
+    side.appendChild(h('div',{cls:'act',style:'margin-top:auto'},[h('button',{cls:'btn',text:'닫기',onclick:closeEdit}),h('button',{cls:'btn pri',text:'붙이기',onclick:function(){
+      if(!E.painted){toast('고친 부분을 먼저 칠해 주세요.',true);return}
+      var tmp=document.createElement('canvas');tmp.width=cv.width;tmp.height=cv.height;var t=tmp.getContext('2d');t.drawImage(cv,0,0);t.globalCompositeOperation='source-in';t.fillStyle='#fff';t.fillRect(0,0,tmp.width,tmp.height);
+      var out=document.createElement('canvas');out.width=cv.width;out.height=cv.height;var o2=out.getContext('2d');o2.fillStyle='#000';o2.fillRect(0,0,out.width,out.height);o2.drawImage(tmp,0,0);
+      var mask=out.toDataURL('image/png').split(',')[1],ed=E.node;closeEdit();toast('붙이는 중입니다…');
+      pasteBack(orig,ed.asset,mask,{align:true}).then(function(r){if(!r){toast('칠한 곳이 없어 붙이지 못했습니다.',true);return}
+        var fr=addFiles([r.file],[stem(orig)+'_고친곳만'],null,ed.from||orig.from);fr.forEach(function(x){x.parent=orig.id;x.area='손으로 칠한 곳';x.rect=null});
+        toast('원본 위에 고친 부분만 붙였습니다'+(r.fit>12?'. 다만 두 그림의 위치가 잘 맞지 않습니다(같은 장면을 고친 그림인지 확인해 주세요).':'. 원본 해상도와 글자는 그대로입니다.'),r.fit>12)},function(e){toast('붙이지 못했습니다: '+errText(e),true)})}})]));
+    E.open=true;$('edit').style.display='grid';document.body.dataset.modal='1';return}
   side.appendChild(h('h2',{style:'margin:0;font-size:15px',text:'부분 수정'}));
   side.appendChild(h('div',{cls:'cap',style:'line-height:1.6',text:'고치고 싶은 부분만 빨갛게 칠하세요. 칠하지 않은 곳은 그대로 남습니다.'}));
   if(opt.box)side.appendChild(h('div',{cls:'cap',style:'line-height:1.6;color:#8FD8F0',text:'검수에서 표시한 위치가 미리 칠해져 있습니다. 붓과 지우개로 모양을 다듬을 수 있습니다.'}));
@@ -1285,9 +1300,32 @@ function areaText(r){if(!r)return '';function p(v,t){return Math.round(v/t*100)}
 function hasHangul(t){return /[가-힣]/.test(t||'')}
 function toEnPrompt(t){if(!hasHangul(t)||!aiReady())return Promise.resolve({text:t,ko:hasHangul(t)});
   return localSample.json('다음 한국어 지시를 이미지 부분 수정(inpainting)에 쓸 짧은 영어 프롬프트로 바꿔라. 칠한 자리에 무엇이 보여야 하는지만 쓰고, 지시에 없는 물건은 절대 넣지 않는다. JSON만 출력: {"prompt":"..."}\n\n지시: '+t,{}).then(function(v){var o=parseJson(v);var e=o&&o.prompt?String(o.prompt):'';return e&&!hasHangul(e)?{text:e,ko:false}:{text:t,ko:true}},function(){return{text:t,ko:true}})}
+/* 고친 자리만 원본에 붙이기: 그림 전체를 다시 그리는 엔진(나노바나나 등)은 고친 곳 밖의 글자·숫자까지 바꾸고 해상도를 줄인다
+   (12-05 시험: 엄지 장갑을 고쳤더니 앱 화면 "P4"가 "P6"으로). 결과를 원본 크기로 맞춰 위치를 찾고, 칠한 자리만 가장자리를 흐리게 해서 원본 위에 붙인다. */
+function loadImg(u){return new Promise(function(res,rej){var im=new Image();im.onload=function(){res(im)};im.onerror=function(){rej(new Error('이미지를 불러오지 못했습니다'))};im.src=u})}
+function grayAt(im,w,h,sx,sy,dx,dy){var c=document.createElement('canvas');c.width=w;c.height=h;var x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,w,h);x.drawImage(im,dx,dy,w*sx,h*sy);var d=x.getImageData(0,0,w,h).data,g=new Float32Array(w*h);for(var i=0;i<w*h;i++)g[i]=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11);return g}
+function alignOut(src,out,msk){
+  /* 수정본을 원본에 겹쳤을 때 칠하지 않은 곳이 가장 잘 맞는 크기·위치를 찾는다(크기 ±2%, 위치 ±2%) */
+  var w=128,h=Math.max(8,Math.round(128*src.naturalHeight/src.naturalWidth)),A=grayAt(src,w,h,1,1,0,0),M=grayAt(msk,w,h,1,1,0,0),best=null;
+  for(var sx=.98;sx<=1.0201;sx+=.005)for(var sy=.98;sy<=1.0201;sy+=.005)for(var dx=-3;dx<=3;dx++)for(var dy=-3;dy<=3;dy++){var B=grayAt(out,w,h,sx,sy,dx,dy),e=0,n=0;
+    for(var i=0;i<w*h;i+=2){if(M[i]>20)continue;var px=i%w,py=(i/w)|0;if(px<4||py<4||px>w-5||py>h-5)continue;e+=Math.abs(A[i]-B[i]);n++}
+    e=n?e/n:1e9;if(!best||e<best.e)best={e:e,sx:sx,sy:sy,dx:dx/w,dy:dy/h}}
+  return best}
+function pasteBack(srcN,outFile,maskB64,opt){opt=opt||{};
+  return Promise.all([loadImg(srcN.src),loadImg(IMG(outFile)),loadImg('data:image/png;base64,'+maskB64)]).then(function(a){var src=a[0],out=a[1],msk=a[2],W=src.naturalWidth,H=src.naturalHeight;
+    var al=(out.naturalWidth===W&&out.naturalHeight===H)?{e:0,sx:1,sy:1,dx:0,dy:0}:null;if(!al||opt.align)al=alignOut(src,out,msk);
+    var o=document.createElement('canvas');o.width=W;o.height=H;var ox=o.getContext('2d');ox.drawImage(out,al.dx*W,al.dy*H,W*al.sx,H*al.sy);
+    /* 칠한 자리를 조금 넓히고 가장자리를 흐리게(알파) */
+    var r=Math.max(4,Math.round(Math.max(W,H)*.012)),m=document.createElement('canvas');m.width=W;m.height=H;var mx=m.getContext('2d');mx.filter='blur('+r+'px)';mx.drawImage(msk,0,0,W,H);mx.filter='none';
+    var md=mx.getImageData(0,0,W,H),d=md.data,inside=0;for(var i=0;i<d.length;i+=4){var v=Math.min(255,d[i]*2);d[i+3]=v;d[i]=d[i+1]=d[i+2]=255;if(v>8)inside++}mx.putImageData(md,0,0);
+    if(!inside)return null;
+    ox.globalCompositeOperation='destination-in';ox.drawImage(m,0,0);
+    var c=document.createElement('canvas');c.width=W;c.height=H;var cx=c.getContext('2d');cx.drawImage(src,0,0);cx.drawImage(o,0,0);
+    return new Promise(function(res){c.toBlob(res,'image/png')}).then(function(b){if(!b)return null;return api('/api/upload',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:b}).then(function(r){return{file:r.file,fit:al.e}})})})}
+function pasteAll(src,files,mask){return Promise.all(files.map(function(f){return pasteBack(src,f,mask).then(function(r){return r?r.file:f},function(){return f})}))}
 function editJob(src,mask,prompt,denoise,count){return Promise.all([maskRect(mask),toEnPrompt(prompt)]).then(function(a){
   if(a[1].ko)toast('지시문이 한국어라서 그림 엔진이 잘 못 알아들을 수 있습니다. 검수 AI가 연결되면 자동으로 영어로 바꿔 넣습니다.',true);
-  return runJob({type:'edit',file:src.asset,mask:mask,prompt:a[1].text+EDIT_TAIL,neg_extra:EDIT_NEG,denoise:denoise,crop:a[0]?cropFor(a[0]):null,count:count||1}).then(function(files){return{files:files,rect:a[0]}})})}
+  return runJob({type:'edit',file:src.asset,mask:mask,prompt:a[1].text+EDIT_TAIL,neg_extra:EDIT_NEG,denoise:denoise,crop:a[0]?cropFor(a[0]):null,count:count||1}).then(function(files){return pasteAll(src,files,mask)}).then(function(files){return{files:files,rect:a[0]}})})}
 function autoLoop(o){
   A.running=true;A.stop=false;var made=[],round=1,stamp=new Date(),tag=('0'+stamp.getHours()).slice(-2)+('0'+stamp.getMinutes()).slice(-2),gid=null,checks=null,refBlobs=[];
   function halt(){if(A.stop)throw new Error('__stop')}
